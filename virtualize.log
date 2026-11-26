@@ -1,0 +1,5 @@
+| source | source size | repo bytes written (X_pca ≈ 37 MB of it) | time | `read_zarr` identical + new obsm | `read_lazy` (X rows, obs) |
+|---|---|---|---|---|---|
+| `data/input.zarr` | 168 MB | 37.1 MB | 0.2 s | True | True |
+| `data/input.h5ad` | 655 MB | 39.9 MB | 0.3 s | True | True |
+| `data/input_gz.h5ad` | 216 MB | 40.0 MB | 0.4 s | True | True |

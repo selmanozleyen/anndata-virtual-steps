@@ -1,40 +1,63 @@
-"""Virtual-reference overlay with Icechunk.
+"""Virtual AnnData in Icechunk, without xarray.
 
-out/ = Icechunk repo whose metadata is copied from `src`, whose existing chunks are
-*virtual refs* (file:// path + offset + length) into src's chunk/shard files, and
-whose new obsm/<key> is stored natively. Readers must open it via Icechunk: `read(out)`.
+overlay(src, out, key, value): src is an AnnData .zarr (v2/v3, sharded ok) or .h5ad.
+VirtualiZarr parses src into a ManifestStore (chunk refs: file, offset, length); we write
+that tree straight into an Icechunk repo (metadata + virtual refs; tiny inlined chunks such
+as HDF5 vlen strings become native), add obsm/<key> natively, and commit.
+VirtualiZarr's own writer (`.vz.to_icechunk`) goes through xarray and needs `dimension_names`,
+which AnnData arrays don't have; `write_manifest_group` below is the xarray-free replacement.
 """
-import json, os
+import os
+from dataclasses import replace
 os.environ.setdefault("ICECHUNK_LOG", "error")
 from pathlib import Path
 import anndata as ad, icechunk, zarr
+from obstore.store import LocalStore
+from virtualizarr.manifests import ManifestGroup
+from virtualizarr.parsers import HDFParser, ZarrParser
+from virtualizarr.registry import ObjectStoreRegistry
+from virtualizarr.writers.icechunk import write_manifest_to_icechunk
+from zarr.core.group import GroupMetadata
+from zarr.core.chunk_key_encodings import DefaultChunkKeyEncoding
 from zarr.core.buffer import default_buffer_prototype
 from zarr.core.sync import sync
 
 LOCAL = icechunk.credentials.LocalFileSystemAccess
 
 
+def parse(src: Path) -> ManifestGroup:
+    parser = HDFParser() if src.suffix in (".h5ad", ".h5", ".hdf5") else ZarrParser()
+    return parser(url=f"file://{src}", registry=ObjectStoreRegistry({"file://": LocalStore()}))._group
+
+
+def write_manifest_group(group: ManifestGroup, store, path: str = "") -> None:
+    """Write a ManifestGroup tree (metadata + virtual refs) into an Icechunk store. No xarray."""
+    proto = default_buffer_prototype()
+    meta_key = lambda p: f"{p}/zarr.json" if p else "zarr.json"
+    attrs = dict(group.metadata.attributes)
+    if isinstance(attrs.get("column-order"), str):  # HDFParser collapses 1-element attr arrays to scalars
+        attrs["column-order"] = [attrs["column-order"]]
+    sync(store.set(meta_key(path), GroupMetadata(attributes=attrs).to_buffer_dict(proto)["zarr.json"]))
+    zgroup = zarr.open_group(store, path=path, mode="r+")
+    for name, arr in group.arrays.items():
+        # Icechunk only accepts "c/i/j" chunk keys; VirtualiZarr's metadata can carry "." separators
+        meta = replace(arr.metadata, chunk_key_encoding=DefaultChunkKeyEncoding(separator="/"))
+        sync(store.set(meta_key(f"{path}/{name}".lstrip("/")), meta.to_buffer_dict(proto)["zarr.json"]))
+        write_manifest_to_icechunk(store, zgroup, name, arr.manifest, (0,) * arr.ndim)
+    for name, sub in group.groups.items():
+        write_manifest_group(sub, store, f"{path}/{name}".lstrip("/"))
+
+
 def overlay(src, out, key, value):
     src = Path(src).resolve()
-    prefix = f"file://{src}/"
+    prefix = f"file://{src.parent}/"
     cfg = icechunk.RepositoryConfig.default()
-    cfg.set_virtual_chunk_container(icechunk.VirtualChunkContainer(prefix, icechunk.local_filesystem_store(str(src))))
+    cfg.set_virtual_chunk_container(icechunk.VirtualChunkContainer(prefix, icechunk.local_filesystem_store(str(src.parent))))
     repo = icechunk.Repository.create(icechunk.local_filesystem_storage(str(out)), cfg,
                                       authorize_virtual_chunk_access={prefix: LOCAL})
     session = repo.writable_session("main")
-    store = session.store
-    buf = default_buffer_prototype().buffer
-    for d, _, files in os.walk(src):
-        for f in files:
-            p = Path(d) / f
-            k = str(p.relative_to(src))
-            if f == "zarr.json":
-                meta = json.loads(p.read_bytes())
-                meta.pop("consolidated_metadata", None)  # icechunk doesn't use it
-                sync(store.set(k, buf.from_bytes(json.dumps(meta).encode())))
-            else:  # a chunk (anndata 0.13 default: a whole shard file) -> virtual ref
-                store.set_virtual_ref(k, f"file://{p}", offset=0, length=p.stat().st_size)
-    ad.io.write_elem(zarr.open_group(store, mode="r+")["obsm"], key, value)
+    write_manifest_group(parse(src), session.store)
+    ad.io.write_elem(zarr.open_group(session.store, mode="r+")["obsm"], key, value)
     return session.commit(f"add obsm/{key}")
 
 

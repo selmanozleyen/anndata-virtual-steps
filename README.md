@@ -17,7 +17,7 @@ Versions: anndata 0.13.4, zarr 3.4.2, icechunk 2.4.0, virtualizarr 2.8.0, Nextfl
 |---|---|---|
 | full copy | `read_zarr` → add obsm → `write_zarr` (nf-core convention today) | `bench.py` |
 | **symlink overlay** | `out/` = real dir. Every top-level element (`X`, `obs`, `var`, `layers`, `uns`, …) and every existing `obsm/*` is a symlink to the *resolved* input path. Only `obsm/X_pca/`, `obsm/zarr.json` and the root `zarr.json` are real. Root is re-consolidated (`zarr.consolidate_metadata`), because anndata 0.13 writes consolidated metadata into the root `zarr.json`. Nothing is ever written through a symlink. | `overlay.py` (~25 lines) |
-| **Icechunk virtual refs** | Icechunk repo: every `zarr.json` copied (consolidated block dropped), every chunk file → `store.set_virtual_ref(key, "file://…", offset=0, length=size)`, new array written natively, then commit. anndata 0.13 writes **sharded** arrays, so one ref = one whole shard file, and the sharding codec does sub-shard reads through byte ranges. | `icechunk_overlay.py` |
+| **Icechunk virtual refs** | VirtualiZarr's parser (`ZarrParser`, or `HDFParser` for `.h5ad`) turns the input into chunk references (file, offset, length). Our own xarray-free writer (`write_manifest_group`, about 25 lines) writes that tree into an Icechunk repo: metadata plus virtual refs, with tiny inlined chunks such as HDF5 strings stored natively. The new array is written natively, then committed. anndata 0.13 writes **sharded** arrays, so one ref = one whole shard file, and the sharding codec does sub-shard reads through byte ranges. | `icechunk_overlay.py` |
 | VirtualiZarr | `ZarrParser` → `ManifestStore` → `.to_virtual_datatree()` → `.vz.to_icechunk()` | `virtualizarr_try.py` |
 
 ## Results: 200k × 2k sparse X (40M nnz) + `layers["log1p"]`, categorical obs, 168 MB input, PCA with 50 components
@@ -36,18 +36,38 @@ Versions: anndata 0.13.4, zarr 3.4.2, icechunk 2.4.0, virtualizarr 2.8.0, Nextfl
 - The input tree hash is checked before and after all runs and is unchanged.
 - "Identical" means X (sparse), obs (incl. categoricals), var, uns and the existing obsm are equal, and the new obsm equals the computed embedding.
 
-### Where VirtualiZarr breaks (`uv run python virtualizarr_try.py`)
+### VirtualiZarr: the parser works, the writer doesn't (`virtualizarr_try.py`)
 
-1. `ZarrParser` → `ManifestStore`: **works**. It parses the nested groups and the sharded v3 arrays.
-2. `ManifestStore.to_virtual_datatree()`: **fails** with `KeyError: Zarr object is missing the dimension_names
-   metadata which is required for xarray`. VirtualiZarr's only writer path to Icechunk goes through xarray,
-   and AnnData's encoding (sparse `X/{data,indices,indptr}`, categorical `codes/categories`, `_index`
-   arrays, `uns` scalars) has no xarray dimensions. Any AnnData store hits this.
-3. `to_virtual_dataset(group=...)`: `NotImplementedError: ManifestStore does not yet support nested groups`.
-4. `ad.read_zarr(ManifestStore)` (in memory, nothing persisted): `RecursionError`.
+1. `ZarrParser` / `HDFParser` → `ManifestStore`: **works**. It handles nested groups, sharded v3 arrays and
+   h5ad, and keeps all AnnData attributes.
+2. VirtualiZarr's writer (`ManifestStore.to_virtual_datatree()` → `.vz.to_icechunk()`) **fails** with
+   `KeyError: Zarr object is missing the dimension_names metadata which is required for xarray`. It goes
+   through xarray, and AnnData's encoding (sparse `X/{data,indices,indptr}`, categorical
+   `codes/categories`, `_index`, `uns`) has no dimensions. `to_virtual_dataset(group=...)` fails with
+   `ManifestStore does not yet support nested groups`.
+3. **Fix: skip xarray.** `icechunk_overlay.write_manifest_group` walks the `ManifestGroup` tree, writes each
+   group's and array's `zarr.json`, and reuses VirtualiZarr's own `write_manifest_to_icechunk` for the
+   chunks. Two AnnData-specific fixes were needed:
+   - Chunk keys are forced to `/` separators, because Icechunk rejects `c.1`.
+   - HDFParser collapses 1-element attribute arrays to scalars (a netCDF habit, `v.size == 1 → v.flatten()[0]`).
+     A one-column dataframe's `column-order: ["gene_type"]` becomes `"gene_type"`, and anndata then iterates
+     its characters. The writer turns it back into a list. This is worth an upstream issue.
 
-To do this today, skip VirtualiZarr and call Icechunk's `set_virtual_ref` directly, as `icechunk_overlay.py`
-does. That takes about 15 lines, because the input already is zarr v3, so its metadata can be copied as-is.
+### Virtual AnnData from `.zarr` **and `.h5ad`** (`uv run python virtualize_check.py data/input.zarr data/input.h5ad data/input_gz.h5ad`, output in `virtualize.log`)
+
+| source | source size | repo bytes written (X_pca ≈ 37 MB of it) | time | `read_zarr` identical + new obsm | `read_lazy` (X rows, obs) |
+|---|---|---|---|---|---|
+| `input.zarr` (v3, sharded) | 168 MB | 37.1 MB | 0.2 s | ✅ | ✅ |
+| `input.h5ad` (uncompressed) | 655 MB | 39.9 MB | 0.3 s | ✅ | ✅ |
+| `input_gz.h5ad` (gzip) | 216 MB | 40.0 MB | 0.4 s | ✅ | ✅ |
+
+- **An existing h5ad opens as a zarr AnnData without converting it.** X, layers and the categorical codes are
+  virtual refs into the HDF5 file. The variable-length strings (obs/var names, categories) live in HDF5's
+  global heap, can't be referenced, and are stored natively. That is about 3 MB here, roughly the size of the
+  obs names.
+- **It fails safely.** References carry the source's modification time. After `touch`ing the source, reads
+  fail with `the checksum of the object owning the virtual chunk has changed`. Symlinks would silently read
+  the new data.
 
 ## Nextflow (`nf/`)
 
@@ -91,8 +111,9 @@ mounted in the container. Work-dir inputs usually are, but an external `/lustre/
    overlays as nf-core module outputs would make every published result depend on `work/`.
 3. **Icechunk virtual refs** only win on **object storage**. There the refs can be `s3://…` and the repo lives on
    S3 too, and you get versioning/transactions. On Lustre they cost the same bytes as symlinks but every
-   reader needs Icechunk plus container authorization, so plain `read_zarr(path)` is lost. Skip VirtualiZarr
-   for AnnData until it can write ManifestStores without xarray dims.
+   reader needs Icechunk plus container authorization, so plain `read_zarr(path)` is lost. The exception is
+   **existing h5ad files**: virtualizing them gives a lazily readable zarr AnnData with no conversion copy.
+   Use VirtualiZarr's parsers with the xarray-free writer here, not `.vz.to_icechunk`.
 
 ## Run it
 
@@ -102,6 +123,8 @@ uv run python make_data.py            # data/input.zarr (200k x 2k)
 uv run python -c "import numpy as np, anndata as ad; n=ad.read_zarr('data/input.zarr').obs_names; np.savetxt('data/subset.txt', np.random.default_rng(1).choice(n, 20000, replace=False), fmt='%s')"
 uv run python bench.py data/input.zarr data/subset.txt
 uv run python virtualizarr_try.py
+uv run python -c "import anndata as ad; a=ad.read_zarr('data/input.zarr'); a.write_h5ad('data/input.h5ad'); a.write_h5ad('data/input_gz.h5ad', compression='gzip')"
+uv run python virtualize_check.py data/input.zarr data/input.h5ad data/input_gz.h5ad
 cd nf && ./experiments.sh             # needs ~/.local/bin/nextflow (or NF=...)
 ```
 
@@ -122,7 +145,7 @@ cd nf && ./experiments.sh             # needs ~/.local/bin/nextflow (or NF=...)
   [nf-core/modules#11697](https://github.com/nf-core/modules/pull/11697) under nf-core/modules#11559.
 
 **The feature these suggest** combines the two: virtually ingest the input AnnData once (`icechunk_overlay.py`
-already does this with direct `set_virtual_ref`, with no VirtualiZarr or xarray), then thread `(repo, snapshot)`
+already does this for `.zarr` and `.h5ad`, using VirtualiZarr parsers without xarray), then thread `(repo, snapshot)`
 through the processes the way nf-icechunk-records does. Each step commits only its new field, and the snapshot
 id gives `-resume` a real content version, which fixes the stale-cache-on-in-place-edit problem above. It is
 still not a drop-in for nf-core modules: they exchange `path` outputs, every reader needs Icechunk, the local FS
