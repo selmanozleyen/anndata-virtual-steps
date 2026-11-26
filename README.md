@@ -104,3 +104,26 @@ uv run python bench.py data/input.zarr data/subset.txt
 uv run python virtualizarr_try.py
 cd nf && ./experiments.sh             # needs ~/.local/bin/nextflow (or NF=...)
 ```
+
+## Prior work (searched Nov 2026)
+
+- **[mahesh-panchal/nf-icechunk-records](https://github.com/mahesh-panchal/nf-icechunk-records)** is the closest
+  prior work. It is a prototype that needs Nextflow ≥ 26.10 records. One Icechunk repo is threaded through
+  the stages as `record(id, repo, snapshot)`. Each stage commits only its new data on its own branch, created
+  from the parent snapshot. `-resume` keys on the *snapshot id*, and `checkRef` checks that the snapshot still
+  exists. It uses **native chunks only (no virtual refs)** and the local FS only, and it assumes a single
+  committer: parallel tiles fork sessions and a GATHER step merges them. It does no GC, and keeping the store
+  in `work/` means cleanup deletes the data.
+- Icechunk's own guide to "virtually ingesting" existing Zarr ([icechunk.io/…/guides/zarr](https://icechunk.io/en/stable/guides/zarr/))
+  goes through VirtualiZarr `open_virtual_dataset(..., parser=ZarrParser())` → `.vz.to_icechunk()`. That is the
+  xarray path that breaks for AnnData (above). The guide also says the repo depends on the source store
+  continuing to exist.
+- No nf-core module or discussion does this for AnnData yet. The zarr scanpy/pca work is
+  [nf-core/modules#11697](https://github.com/nf-core/modules/pull/11697) under nf-core/modules#11559.
+
+**The feature these suggest** combines the two: virtually ingest the input AnnData once (`icechunk_overlay.py`
+already does this with direct `set_virtual_ref`, with no VirtualiZarr or xarray), then thread `(repo, snapshot)`
+through the processes the way nf-icechunk-records does. Each step commits only its new field, and the snapshot
+id gives `-resume` a real content version, which fixes the stale-cache-on-in-place-edit problem above. It is
+still not a drop-in for nf-core modules: they exchange `path` outputs, every reader needs Icechunk, the local FS
+allows one committer at a time, and the virtual refs still pin the original input's lifetime.
