@@ -6,7 +6,7 @@ copying the input**, so the output still opens as one normal AnnData, and is tha
 Short answer: **yes on a POSIX filesystem (Lustre) with a symlink overlay.** It reads back identically,
 `-resume` behaves, and downstream tasks read it fine. The catch is that the output is only valid while the
 input it points at exists. Icechunk virtual refs work too, but the output is no longer a plain zarr path,
-so they only pay off on object storage. VirtualiZarr can't build this for AnnData today.
+so they only pay off on object storage. VirtualiZarr's own writer fails on AnnData, but its parsers plus a 25-line xarray-free writer work, and that also virtualizes existing `.h5ad` files.
 
 Versions: anndata 0.13.4, zarr 3.4.2, icechunk 2.4.0, virtualizarr 2.8.0, Nextflow 26.10.2, macOS APFS
 (local POSIX; Lustre symlink semantics are the same).
