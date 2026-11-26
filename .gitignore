@@ -1,0 +1,8 @@
+.venv/
+data/
+nf/run/
+nf/work/
+nf/results/
+nf/.nextflow*
+.nextflow*
+__pycache__/

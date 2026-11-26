@@ -1,0 +1,70 @@
+
+### 1. fresh run (mode=symlink, publishDir copy)
+$ nextflow run main.nf 
+[PROCESS bf/c33b91] MAKE_INPUT
+[PROCESS 5a/12b607] SUBSET
+[PROCESS 81/a9ce66] ADD_PCA
+[PROCESS bf/308fd8] CHECK
+CHECK symlink: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=4 failed=0 cached=0
+  real bytes in task's overlay: 3.6M | published (copy) results/pca.zarr:  20M, symlinks in it: 0
+  overlay X -> /Users/selman/projects/zarr-overlay-demo/nf/run/work/bf/c33b919b560a5f9ef5d03071030fff/input.zarr/X
+
+### 2. -resume, nothing changed
+$ nextflow run main.nf -resume
+CHECK symlink: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=0 failed=0 cached=4
+
+### 3. -resume, upstream input changed (n_obs 20000 -> 20001)
+$ nextflow run main.nf -resume --n_obs 20001 --outdir res_20001
+[PROCESS 2d/ccdf30] MAKE_INPUT
+[PROCESS a2/03711c] SUBSET
+[PROCESS 0b/4000a4] ADD_PCA
+[PROCESS f7/4b1dcb] CHECK
+CHECK symlink: (20001, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16002094, X_pca[0,:3]=[-1.733  1.007 -2.645], lazy=(20001, 2000)
+[SUCCESS] completed=4 failed=0 cached=0
+
+### 4. publishDir mode 'link' and 'symlink' on the overlay (-resume, tasks cached, publish re-done)
+$ nextflow run main.nf -resume --publish_mode link --outdir res_link
+CHECK symlink: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=0 failed=0 cached=4
+  res_link: regular files=0, max path depth=193
+  log: DEBUG nextflow.file.FilePublisher - Failed to publish ... [link] -- attempt: 1; reason: /Users/selman/projects/zarr-overlay-demo/nf/run/res_link/pca.zarr/obsp/obsp/.../obsp: File name too long
+$ nextflow run main.nf -resume --publish_mode symlink --outdir res_symlink
+CHECK symlink: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=0 failed=0 cached=4
+  res_symlink/pca.zarr -> /Users/selman/projects/zarr-overlay-demo/nf/run/work/81/a9ce66645c0c07fd63ee7c2d400f50/pca.zarr
+
+### 5. upstream task dir removed (as by 'nextflow clean' / cleanup=true / scratch purge)
+  rm -rf /Users/selman/projects/zarr-overlay-demo/nf/run/work/bf/c33b919b560a5f9ef5d03071030fff
+  /Users/selman/projects/zarr-overlay-demo/nf/run/work/81/a9ce66645c0c07fd63ee7c2d400f50/pca.zarr:Error raised while reading key 'cell_type' of <class 'zarr.core.group.Group'> from /obs
+  res_symlink/pca.zarr:       Error raised while reading key 'cell_type' of <class 'zarr.core.group.Group'> from /obs
+  results/pca.zarr:           OK (20000, 2000) ['X_pca', 'X_umap_old']
+$ nextflow run main.nf -resume
+[PROCESS bf/c33b91] MAKE_INPUT
+[PROCESS a5/f5ab6f] SUBSET
+[PROCESS 1e/c112ca] ADD_PCA
+[PROCESS ae/d5d67b] CHECK
+CHECK symlink: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=4 failed=0 cached=0
+
+### 6. external input dir modified IN PLACE (deep chunk), then -resume (new session)
+[SUCCESS] completed=3 failed=0 cached=0
+  (overwrote ext.zarr/obsm/X_umap_old chunks in place)
+[SUCCESS] completed=0 failed=0 cached=3
+  (touch ext.zarr)
+[SUCCESS] completed=3 failed=0 cached=0
+
+### 7. Icechunk mode (virtual refs), publishDir copy (new session)
+$ nextflow run main.nf --mode icechunk --outdir res_ic
+[PROCESS c5/d6172d] MAKE_INPUT
+[PROCESS cb/b763fa] SUBSET
+[PROCESS 00/c04dcb] ADD_PCA
+[PROCESS 22/e87e2f] CHECK
+CHECK icechunk: (20000, 2000), obs=['cell_type', 'batch', 'n_counts'], obsm=['X_pca', 'X_umap_old'], X.sum=16001266, X_pca[0,:3]=[-0.115  1.781 -0.899], lazy=(20000, 2000)
+[SUCCESS] completed=4 failed=0 cached=0
+  task repo: 3.6M, published: 3.6M
+  res_ic/pca.zarr:            zarr.errors.GroupNotFoundError: No group found in store StorePath(LocalStore, 'file://res_ic/pca.zarr') at path ''
+  res_ic/pca.zarr:            OK (20000, 2000) ['X_pca', 'X_umap_old']
+  rm -rf upstream MAKE_INPUT task dir
+  res_ic/pca.zarr:            Error raised while reading key 'X' of <class 'zarr.core.group.Group'> from /
