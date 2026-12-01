@@ -189,11 +189,6 @@ If it matters: put the env in a container or on node-local disk, or run several 
   - lazy `obsp` is dask-wrapped sparse (compare after `.compute()`)
   - `ad.AnnData(obs=lazy_obs[cols], …)` works, so `select` is cheap
 
-## Relation to anndata-ooc
-
-No dependency. anndata-ooc's `to_path` is the same `A.resolve` + `A.to_json` plus a `/` spelling, so `split` calls anndata directly.
-anndata-ooc is about rows (partitions, part-wise reads), and this is about which fields a step touches.
-
 ## Open questions
 
 1. **Explicit params everywhere.** Pipelines must spell out `use`/`out`, e.g. in nf-core `modules.config`. Should v2-preset names be the
