@@ -10,8 +10,10 @@ import tempfile, warnings
 from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
-from fields import load, select, fields_of, get, write_delta, open_view, _check
+from fields import load, select, fields_of, get, write_delta, open_view, base_hash, _check
 from run_scanpy import call
+from virtual_compose import virtual_compose, read  # read = icechunk_overlay.read
+from overlay import real_bytes
 
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("error", category=FutureWarning)  # no deprecated scanpy API (attributed to the caller, so no module= filter)
@@ -86,6 +88,12 @@ def check_roundtrip(src, tmp):
     assert {"obsm.X_pca", "obsm.X_umap", "obsp.neighbors", "uns.neighbors", "obs.batch"} <= fields_of(v)
     np.testing.assert_allclose(v.obsm["X_pca"].compute(), src.obsm["X_pca"], rtol=1e-4, atol=1e-4)
     assert abs(v.obsp["neighbors"].compute() - src.obsp["neighbors"]).max() < 1e-5
+    vc = f"{tmp}/composed.icechunk"  # VIRTUAL_COMPOSE: same AnnData, chunks are refs into base + deltas
+    virtual_compose(vc, base, deltas)
+    c = ad.experimental.read_lazy(read(vc))
+    assert fields_of(c) == fields_of(v) and base_hash(c) == base_hash(v), sorted(fields_of(c) ^ fields_of(v))
+    np.testing.assert_array_equal(c.obsm["X_umap"].compute(), v.obsm["X_umap"].compute())
+    assert real_bytes(vc) < 50_000, real_bytes(vc)
     m = v[:50].to_memory()
     assert m.obsm["X_umap"].shape == (50, 2) and m.uns["X_pca"]["variance"].shape == (20,)
     errs = []

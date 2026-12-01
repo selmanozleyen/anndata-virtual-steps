@@ -3,7 +3,8 @@
 Field path = anndata's own accessor string (`anndata.acc.A.resolve`, anndata >= 0.13): `X`, `layers.k`,
 `obs.col`, `var.col`, `obsm.k`, `varm.k`, `obsp.k`, `varp.k`. obs/var/layers split on the first dot
 (`obs.qc.pct_mt` is column "qc.pct_mt"); in obsm/varm a second dot means a column (`obsm.k.0`), which is a
-slice, not a field. Plus `uns.<key>` (top-level uns key; anndata has no uns accessor yet, anndata#2657).
+slice, not a field. Plus `uns.<key>`: anndata 0.13.4 has no uns accessor; scverse/anndata#2750 (merged, unreleased)
+resolves `uns.a.b` as nested `uns["a"]["b"]`, so we accept only top-level `uns.<key>` (no dots in the key).
 These are the strings scanpy >= 1.13 accepts for `use=` / `out=`.
 
 Every param in a declaration is required (no defaults); null is allowed and means "none".
@@ -19,7 +20,9 @@ _T = re.compile(r"\$\{(\w+)(#\*\.)?\}")
 
 def split(path):
     """Field path -> (slot, key), parsed by anndata's accessor grammar."""
-    if path.startswith("uns.") and len(path) > 4:
+    if path.startswith("uns.") and len(path) > 4:  # drop once anndata's A.resolve knows uns (anndata#2750)
+        if "." in path[4:]:
+            raise ValueError(f"{path!r}: nested uns paths (uns.a.b = uns['a']['b'] in anndata#2750) are not fields; use uns.<top-level key>")
         return "uns", path[4:]
     try:
         acc = A.resolve(path)
