@@ -1,6 +1,8 @@
 // base + outputs -> one AnnData as a kerchunk reference file (VirtualiZarr), nothing copied. It is the base for later steps.
-process VIRTUAL_COMPOSE {
+process ANNDATA_VIRTUALCOMPOSE {
     tag "${meta.id}"
+
+    conda "${moduleDir}/environment.yml"
 
     input:
     tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')

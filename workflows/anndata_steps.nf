@@ -3,8 +3,9 @@ include { SCANPY_PCA                       } from '../modules/nf-core/scanpy/pca
 include { SCANPY_NEIGHBORS                 } from '../modules/nf-core/scanpy/neighbors/main'
 include { SCANPY_UMAP                      } from '../modules/nf-core/scanpy/umap/main'
 include { SQUIDPY_SPATIAL_NEIGHBORS_RADIUS } from '../modules/nf-core/squidpy/spatial_neighbors_radius/main'
-include { VIRTUAL_CONCAT                   } from '../modules/local/virtual_concat/main'
-include { VIRTUAL_COMPOSE                  } from '../modules/local/virtual_compose/main'
+include { ANNDATA_VIRTUALCONCAT            } from '../modules/nf-core/anndata/virtualconcat/main'
+include { ANNDATA_VIRTUALCOMPOSE           } from '../modules/nf-core/anndata/virtualcompose/main'
+include { ANNDATA_MATERIALIZE              } from '../modules/nf-core/anndata/materialize/main'
 
 workflow ANNDATA_STEPS {
     take:
@@ -24,9 +25,10 @@ workflow ANNDATA_STEPS {
     else {
         // per sample: filter (new base); concat virtually; outputs; compose; UMAP on top of the composed refs
         filtered = SCANPY_FILTER_CELLS(samples, filter).anndata
-        concat   = VIRTUAL_CONCAT(filtered.toSortedList { a, b -> a[0].id <=> b[0].id }.map { l -> [l*.get(0), l*.get(1)] }).anndata
+        concat   = ANNDATA_VIRTUALCONCAT(filtered.toSortedList { a, b -> a[0].id <=> b[0].id }.map { l -> [l*.get(0), l*.get(1)] }).anndata
         steps    = SQUIDPY_SPATIAL_NEIGHBORS_RADIUS(SCANPY_NEIGHBORS(SCANPY_PCA(concat, pca).anndata, neighbors).anndata, spatial).anndata
-        result   = SCANPY_UMAP(VIRTUAL_COMPOSE(steps).anndata, umap).anndata
+        result   = SCANPY_UMAP(ANNDATA_VIRTUALCOMPOSE(steps).anndata, umap).anndata
+        ANNDATA_MATERIALIZE(result)  // the published result: one self-contained AnnData
     }
 
     emit:

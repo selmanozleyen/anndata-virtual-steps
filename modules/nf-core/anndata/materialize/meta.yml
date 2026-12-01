@@ -1,0 +1,22 @@
+---
+name: anndata_materialize
+description: Base + output stores (or kerchunk refs) -> one self-contained zarr AnnData, for publishing. The only full copy.
+keywords: [anndata, zarr]
+input:
+  - - meta:
+        type: map
+        description: sample id and `fields`
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad or kerchunk refs .json)
+    - outputs:
+        type: file
+        description: output stores written for this base
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: unchanged
+      - "*.zarr":
+          type: file
+          description: ordinary zarr AnnData with every field of base + outputs; valid without work/

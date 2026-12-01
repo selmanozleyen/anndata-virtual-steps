@@ -20,14 +20,11 @@ run $NF run . --input assets/samplesheet.csv --outdir results --miswired -ansi-l
 echo; echo "### 3. what was published"
 run find results -maxdepth 2 -not -path "*/pipeline_info*"
 uv run python -W ignore - <<'PY'
-import glob, os, sys
+import glob, sys
 sys.path.insert(0, "bin")
-import anndata as ad, zarr
-from fields import ATTR, fields_of, open_view
-from virtual_compose import open_refs
-composed, umap = glob.glob("results/compose/*.json")[0], glob.glob("results/umap/*.zarr")[0]
-print(f"\n{composed} ({os.path.getsize(composed)/1e3:.0f} kB of refs):", ad.read_zarr(open_refs(composed)))
-print(f"\n{umap} (only what SCANPY_UMAP wrote, plus the base's obs/var):", ad.read_zarr(umap))
-print(f"\nits attrs: {zarr.open_group(umap).attrs[ATTR]}")
-print(f"\ncomposed + umap = {len(fields_of(open_view(composed, [umap])))} fields:", sorted(fields_of(open_view(composed, [umap]))))
+import anndata as ad
+from fields import fields_of
+out = glob.glob("results/*.zarr")[0]
+a = ad.read_zarr(out)
+print(f"\n{out}: a self-contained AnnData ({len(fields_of(a))} fields), readable without work/:\n{a}")
 PY

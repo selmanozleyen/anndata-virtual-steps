@@ -1,5 +1,5 @@
 ---
-name: virtual_compose
+name: anndata_virtualcompose
 description: Base + output stores -> one AnnData as a kerchunk reference file (VirtualiZarr). No data is copied.
 keywords: [anndata, virtualizarr, kerchunk, zarr]
 input:

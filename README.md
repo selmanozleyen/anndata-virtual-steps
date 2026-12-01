@@ -7,7 +7,7 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 - Each step writes an **output**: a self-sufficient zarr AnnData holding the base's annotations (obs/var, so names and shape) plus **only the
   fields that step wrote**. For PCA that's `obsm.pca`, `varm.pca` and `uns.pca`. `ad.read_zarr("scanpy_pca.zarr")` works on its own.
 - Later steps read base + outputs lazily.
-- **`VIRTUAL_COMPOSE`** turns base + outputs into one AnnData made of VirtualiZarr references (a readable kerchunk JSON, no data copied). Further
+- **`ANNDATA_VIRTUALCOMPOSE`** turns base + outputs into one AnnData made of VirtualiZarr references (a readable kerchunk JSON, no data copied). Further
   steps can run on top of it as long as their alignment doesn't require obs/var reindexing.
 
 ## What can be done
@@ -16,8 +16,8 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
   reads and writes.
 - Catch a miswired pipeline (e.g. UMAP before neighbors) before any job is submitted, with the missing fields named.
 - Filter or reorder cells/genes (`reindexes`): the step rewrites base + outputs as a new base, and the pipeline continues from it.
-- Compose base + outputs into one AnnData (`VIRTUAL_COMPOSE`) and keep running steps on top of it.
-- Concatenate samples along obs without copying (`VIRTUAL_CONCAT`).
+- Compose base + outputs into one AnnData (`ANNDATA_VIRTUALCOMPOSE`) and keep running steps on top of it.
+- Concatenate samples along obs without copying (`ANNDATA_VIRTUALCONCAT`).
 
 ## Conventions nf-core would need to adopt
 
@@ -43,8 +43,8 @@ A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/sca
    `anndata_output = {fields, base (hash of obs/var names), params}`.
 4. **Channels carry `[meta, base, outputs]` with `meta.fields`.** A module checks that `meta.fields` contains its reads before submission and
    emits `meta.fields + writes`. Index-changing modules (`reindexes`) emit `[meta, new_base, []]`.
-5. **Shared steps** `VIRTUAL_COMPOSE` and `VIRTUAL_CONCAT` as nf-core modules. Their references point into the base and `work/`, so they are valid
-   only while those files exist; publish by materializing (`ad.read_zarr(open_refs(out)).write_zarr(...)`).
+5. **Shared steps** `ANNDATA_VIRTUALCONCAT`, `ANNDATA_VIRTUALCOMPOSE` and `ANNDATA_MATERIALIZE` as nf-core modules (`anndata/...`). Their references point into the base and `work/`, so they are valid
+   only while those files exist; `ANNDATA_MATERIALIZE` writes the one full copy that gets published.
 
 ## Needs to be upstreamed
 
@@ -64,8 +64,9 @@ nextflow run . --input assets/samplesheet.csv --outdir results --miswired  # UMA
 dev/demo.sh                                                             # all of the above + the declaration check -> dev/demo.log
 ```
 
-The good chain: per sample `SCANPY_FILTER_CELLS` → `VIRTUAL_CONCAT` → `SCANPY_PCA` → `SCANPY_NEIGHBORS` → `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` →
-`VIRTUAL_COMPOSE` → `SCANPY_UMAP`. `results/` gets the composed refs and UMAP's output store.
+The good chain: per sample `SCANPY_FILTER_CELLS` → `ANNDATA_VIRTUALCONCAT` → `SCANPY_PCA` → `SCANPY_NEIGHBORS` → `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` →
+`ANNDATA_VIRTUALCOMPOSE` → `SCANPY_UMAP` → `ANNDATA_MATERIALIZE`. `results/` gets one self-contained AnnData; refs and output stores
+stay in `work/`.
 
 ## Layout (nf-core pipeline shape)
 
@@ -75,7 +76,7 @@ assets/                                          samplesheet + its schema
 conf/modules.config                              ext.prefix, publishDir per process
 workflows/anndata_steps.nf                       the chain
 modules/nf-core/<tool>/<name>/                   main.nf, meta.yml (+ anndata:), environment.yml, templates/<name>.py
-modules/local/virtual_{compose,concat}/          main.nf, meta.yml
+modules/nf-core/anndata/{virtualconcat,virtualcompose,materialize}/   main.nf, meta.yml, environment.yml
 subworkflows/local/utils_anndata/                the Groovy field checks (in nf-core: a plugin, like nf-schema)
 bin/                                             fields.py (helper the templates import), virtual_compose.py, virtual_concat.py
 dev/                                             make_data.py, check_declarations.py, demo.sh

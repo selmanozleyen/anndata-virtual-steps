@@ -58,24 +58,25 @@ The following invalid input values have been detected:
 $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] ./work
-[PROCESS 2c/ffddfb] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS 23/5f8915] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS ca/66a7e8] ANNDATA_STEPS:VIRTUAL_CONCAT
-[PROCESS e6/1a44d7] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS 6f/98f64f] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS bf/a1c7d6] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS e7/488ea6] ANNDATA_STEPS:VIRTUAL_COMPOSE (concat)
-[PROCESS ea/9619de] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS b6/00c231] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS 9c/fc1344] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 0c/b8aff5] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
+[PROCESS b0/8b820b] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS cc/03bebb] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS f1/e2e5a7] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS ff/afa830] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 33/ee6c40] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS 64/485d56] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
-[SUCCESS] completed=8 failed=0 cached=0
+[SUCCESS] completed=9 failed=0 cached=0
 
 $ nextflow run . --input assets/samplesheet.csv --outdir results --miswired -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] ./work
-[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleA)'
+[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleB)'
 
 Caused by:
-  ANNDATA_STEPS:SCANPY_UMAP on 'sampleA' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
+  ANNDATA_STEPS:SCANPY_UMAP on 'sampleB' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
     available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.sample, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'subworkflows/local/utils_anndata/main.nf' at line: 26
 
 
@@ -88,26 +89,25 @@ Caused by:
 
 $ find results -maxdepth 2 -not -path */pipeline_info*
 results
-results/umap
-results/umap/concat_umap.zarr
-results/compose
-results/compose/concat_composed.json
+results/concat.zarr
+results/concat.zarr/obsp
+results/concat.zarr/obsm
+results/concat.zarr/layers
+results/concat.zarr/var
+results/concat.zarr/obs
+results/concat.zarr/varp
+results/concat.zarr/zarr.json
+results/concat.zarr/varm
+results/concat.zarr/uns
+results/concat.zarr/raw
+results/concat.zarr/X
 
-results/compose/concat_composed.json (69 kB of refs): AnnData object with n_obs × n_vars = 1766 × 500
+results/concat.zarr: a self-contained AnnData (21 fields), readable without work/:
+AnnData object with n_obs × n_vars = 1766 × 500
     obs: 'cell_type', 'batch', 'n_counts', 'sample', 'n_genes'
     var: 'gene_type'
-    uns: 'neighbors', 'pca', 'spatial_neighbors'
-    obsm: 'spatial', 'X_umap_old', 'pca'
+    uns: 'neighbors', 'pca', 'spatial_neighbors', 'umap'
+    obsm: 'pca', 'spatial', 'umap', 'X_umap_old'
     varm: 'pca'
     obsp: 'neighbors', 'neighbors_distances', 'spatial_connectivities', 'spatial_distances'
     layers: 'log1p', None (.X)
-
-results/umap/concat_umap.zarr (only what SCANPY_UMAP wrote, plus the base's obs/var): AnnData object with n_obs × n_vars = 1766 × 500
-    obs: 'cell_type', 'batch', 'n_counts', 'sample', 'n_genes'
-    var: 'gene_type'
-    uns: 'umap'
-    obsm: 'umap'
-
-its attrs: {'fields': ['obsm.umap', 'uns.umap'], 'base': '9ed802dcdaaa72bd', 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}
-
-composed + umap = 21 fields: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obs.n_genes', 'obs.sample', 'obsm.X_umap_old', 'obsm.pca', 'obsm.spatial', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'obsp.spatial_connectivities', 'obsp.spatial_distances', 'uns.neighbors', 'uns.pca', 'uns.spatial_neighbors', 'uns.umap', 'var.gene_type', 'varm.pca']

@@ -1,5 +1,5 @@
 ---
-name: virtual_concat
+name: anndata_virtualconcat
 description: AnnData bases with the same var_names -> one AnnData concatenated along obs, as kerchunk refs (per-inner-chunk refs, re-encoded partial seams, rectilinear chunk grid).
 keywords: [anndata, virtualizarr, kerchunk, zarr, concatenation]
 input:
