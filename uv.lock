@@ -33,37 +33,6 @@ wheels = [
 ]
 
 [[package]]
-name = "anndata-ooc"
-version = "0.0.1"
-source = { editable = "../anndata-ooc" }
-dependencies = [
-    { name = "anndata" },
-    { name = "h5py" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "scipy" },
-    { name = "zarr" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anndata", specifier = ">=0.13" },
-    { name = "anndata", extras = ["lazy"], marker = "extra == 'lazy'" },
-    { name = "h5py" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "scipy" },
-    { name = "zarr", specifier = ">=3.4,<3.5" },
-]
-provides-extras = ["lazy"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "anndata", extras = ["lazy"] },
-    { name = "pytest" },
-]
-
-[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2103,7 +2072,6 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "anndata" },
-    { name = "anndata-ooc" },
     { name = "arro3-core" },
     { name = "dask" },
     { name = "h5py" },
@@ -2119,7 +2087,6 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anndata", specifier = ">=0.13.4" },
-    { name = "anndata-ooc", editable = "../anndata-ooc" },
     { name = "arro3-core", specifier = ">=0.9.1" },
     { name = "dask", specifier = ">=2026.11.0" },
     { name = "h5py", specifier = ">=3.16.0" },

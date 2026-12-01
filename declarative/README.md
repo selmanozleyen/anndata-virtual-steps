@@ -8,10 +8,8 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 - **`VIRTUAL_COMPOSE`** turns base + outputs into one AnnData made of VirtualiZarr references (a readable kerchunk JSON, no data copied). Further
   steps can run on top of it.
 
-Versions: scanpy 1.13.0 (needs Python ≥ 3.13; the repo moved from 3.12), anndata 0.13.4, zarr 3.4.2, Nextflow 26.10.2 (strict syntax). Two local
-editable dependencies:
-- `../anndata-ooc`, for its field parser `to_path`
-- `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream yet (see below)
+Versions: scanpy 1.13.0 (needs Python ≥ 3.13; the repo moved from 3.12), anndata 0.13.4, zarr 3.4.2, Nextflow 26.10.2 (strict syntax). One local
+editable dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream yet (see below).
 
 | file | what |
 |---|---|
@@ -33,8 +31,8 @@ cd nf && ~/.local/bin/nextflow run main.nf                    # PCA -> NEIGHBORS
 ## Field paths = anndata accessor strings
 
 Fields use **anndata's accessor grammar** (`anndata.acc`, anndata ≥ 0.13), which is also what scanpy ≥ 1.13 accepts for `use=` / `out=`. A module param
-like `out: obsm.pca` is passed to scanpy unchanged *and* is the declared field. Parsing is anndata-ooc's `to_path` (`A.resolve`; the
-`obsm/pca` spelling works too), and `fields.split` adds only `uns`.
+like `out: obsm.pca` is passed to scanpy unchanged *and* is the declared field. `fields.split` parses with anndata itself
+(`A.to_json(A.resolve(path))` → `["obsm", "pca"]`, `["layers", None]` for X) and adds only `uns`.
 
 - `X`, `layers.<k>`, `obs.<col>`, `var.<col>`, `obsm.<k>`, `varm.<k>`, `obsp.<k>`, `varp.<k>`.
 - obs/var/layers split on the **first dot** (`obs.qc.pct_mt` is column `"qc.pct_mt"`). In obsm/varm a second dot is a column index
@@ -193,11 +191,8 @@ If it matters: put the env in a container or on node-local disk, or run several 
 
 ## Relation to anndata-ooc
 
-Only `to_path` (field spellings) is reused. anndata-ooc is about rows: partitions, `write_ordered` and part-wise `read`. This is about which fields a
-step touches. They overlap where both parse fields and read only some of them:
-- `Partition.read(keys)` and `select`/`open_view(only=…)`
-- `read_matrices_lazy` and `read_lazy` + `to_memory` of the reads
-- `write_ordered` and `write_output`, which both write an ordinary zarr AnnData
+No dependency. anndata-ooc's `to_path` is the same `A.resolve` + `A.to_json` plus a `/` spelling, so `split` calls anndata directly.
+anndata-ooc is about rows (partitions, part-wise reads), and this is about which fields a step touches.
 
 ## Open questions
 

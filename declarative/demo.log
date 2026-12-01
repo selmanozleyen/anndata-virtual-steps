@@ -36,15 +36,15 @@ errors:
    ValueError: x: undeclared writes ['X', 'layers.counts', 'obs.batch', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.umap', 'varm.pca'], declared but not written []
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params must be explicit, missing ['out']
-   ValueError: 'obsm.pca.0' refers to part of an array (['obsm', 'pca', 0]); a whole array or obs column is needed.
+   ValueError: 'obsm.pca.0' is part of an array (['obsm', 'pca', 0]), not a whole field
 all declarations match scanpy
 ### good chain: PCA -> NEIGHBORS -> VIRTUAL_COMPOSE -> UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/declarative/nf/work
-[PROCESS 34/3e4407] PCA (pca small)
-[PROCESS 4e/618a60] NEIGHBORS (neighbors small)
-[PROCESS dc/8de325] VIRTUAL_COMPOSE (small)
-[PROCESS 00/73cf39] UMAP (umap small)
+[PROCESS 53/21612e] PCA (pca small)
+[PROCESS 3d/6fc108] NEIGHBORS (neighbors small)
+[PROCESS b3/b3996c] VIRTUAL_COMPOSE (small)
+[PROCESS 94/886869] UMAP (umap small)
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.umap, obsp.neighbors, obsp.neighbors_distances, uns.neighbors, uns.pca, uns.source, uns.umap, var.gene_type, varm.pca]
 base: small.json
 outputs: umap.zarr
@@ -57,7 +57,7 @@ outputs: umap.zarr
 VIRTUAL_COMPOSE wrote 37 kB of kerchunk refs
 composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_umap_old', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.umap', 'var.gene_type', 'varm.pca']
 umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 2000 × 500
-    obs: 'cell_type', 'batch', 'n_counts'
+    obs: 'cell_type', 'n_counts', 'batch'
     var: 'gene_type'
     uns: 'umap'
     obsm: 'umap'

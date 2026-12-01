@@ -4,7 +4,7 @@ A step reads a **base** AnnData plus earlier steps' **outputs** and writes its o
 AnnData with the base's annotations (obs/var, so names and shape) and only the fields the step wrote, e.g.
 obsm.pca + varm.pca + uns.pca. Root attr `anndata_output` lists those fields and the base they belong to.
 
-Field = anndata accessor string, parsed by anndata-ooc's `to_path` (`A.resolve`; "/" spelling works too): `X`,
+Field = anndata accessor string, parsed by anndata itself (`anndata.acc.A.resolve`): `X`,
 `layers.k`, `obs.col`, `var.col`, `obsm.k`, `varm.k`, `obsp.k`, `varp.k`; obs/var/layers split on the first dot, in
 obsm/varm a second dot is a column (a slice, rejected). Plus `uns.<key>`: anndata 0.13.4 has no uns accessor and
 scverse/anndata#2750 (merged, unreleased) reads `uns.a.b` as nested `uns["a"]["b"]`, so only top-level keys.
@@ -16,24 +16,26 @@ Entry option `when: p` keeps the entry only if p is not null.
 import hashlib, json, re
 from pathlib import Path
 import anndata as ad, numpy as np, yaml, zarr
-from anndata_ooc import to_path
+from anndata.acc import A
 
 ATTR = "anndata_output"
 _T = re.compile(r"\$\{(\w+)(#\*\.)?\}")
 
 
 def split(path):
-    """Field -> (slot, key); ("X", None) for X."""
-    if re.match(r"uns[./].", path):  # drop once anndata's A.resolve knows uns (anndata#2750)
-        if re.search(r"[./]", path[4:]):
+    """Field -> (slot, key); ("X", None) for X. Parsed by anndata (A.resolve), plus top-level uns."""
+    if path.startswith("uns."):  # drop once anndata's A.resolve knows uns (anndata#2750)
+        if "." in path[4:] or not path[4:]:
             raise ValueError(f"{path!r}: nested uns paths (uns.a.b = uns['a']['b'] in anndata#2750) are not fields; use uns.<top-level key>")
         return "uns", path[4:]
-    slot, _, key = to_path(path).partition("/")
-    return slot, key or None
+    parts = A.to_json(A.resolve(path))  # ["layers", None] for X, ["obsm", "pca"], ["obsm", "pca", 0] for a column
+    if len(parts) != 2:
+        raise ValueError(f"{path!r} is part of an array ({parts}), not a whole field")
+    return ("X", None) if parts == ["layers", None] else tuple(parts)
 
 
 def name(path):
-    """Canonical dotted spelling ("obsm/pca" -> "obsm.pca")."""
+    """Canonical dotted spelling."""
     slot, key = split(path)
     return slot if key is None else f"{slot}.{key}"
 
