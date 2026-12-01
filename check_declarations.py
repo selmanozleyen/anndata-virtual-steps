@@ -3,7 +3,8 @@
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
 (sufficient), check new fields == declared writes (+ shape), check each required read is
 needed (dropping it raises or causes an undeclared write), and obs_names/var_names change iff `reindexes` says so.
-Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, VIRTUAL_COMPOSE, and SCANPY_UMAP on top of the composed store.
+Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, SCANPY_FILTER_CELLS rewriting them into a new base, VIRTUAL_COMPOSE,
+and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
 import tempfile, warnings
@@ -11,7 +12,7 @@ from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
 from fields import load, select, fields_of, get, write_output, open_view, base_hash, read_lazy, _check
-from run_step import MODULES as MOD, function, step
+from run_step import MODULES as MOD, function, reindex, step
 from virtual_compose import virtual_compose
 
 warnings.filterwarnings("ignore")
@@ -94,6 +95,11 @@ def check_roundtrip(src, tmp):
     assert fields_of(c) == fields_of(v) and base_hash(c) == base_hash(v), sorted(fields_of(c) ^ fields_of(v))
     assert Path(vc).stat().st_size < 100_000, Path(vc).stat().st_size  # references only
     assert c.uns["pca"]["params"] == v.uns["pca"]["params"] and c.uns["neighbors"]["params"] == v.uns["neighbors"]["params"]
+    FILTER = {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}  # reindexes obs: base + outputs rewritten as a new base
+    nb = reindex("scanpy/filter_cells", FILTER, base, outs, f"{tmp}/filtered.zarr")
+    f = ad.read_zarr(nb)
+    assert 0 < f.n_obs < src.n_obs and fields_of(f) == fields_of(v) | {"obs.n_genes"}, (f.shape, fields_of(f) ^ fields_of(v))
+    np.testing.assert_array_equal(f.obsm["pca"], alone[f.obs_names].obsm["pca"])  # earlier outputs carried, rows cut
     u = step("scanpy/umap", UMAP, vc, [], f"{tmp}/umap.zarr")  # UMAP on top of the composed store
     m = open_view(vc, [u])[:50].to_memory()
     assert m.obsm["umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,) and "obsp.neighbors" in fields_of(m)
@@ -106,8 +112,9 @@ def check_roundtrip(src, tmp):
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {**PCA, "key_added": "pc"})),               # undeclared param
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None})),  # implicit `out`
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {**PCA, "out": "obsm.pca.0"})),             # not a whole field
-        (ValueError, lambda: step("scanpy/filter_cells", {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"},
-                                  base, [], f"{tmp}/fc.zarr")),                                     # reindexes: refused
+        (ValueError, lambda: step("scanpy/filter_cells", FILTER, base, [], f"{tmp}/fc.zarr")),        # reindexes: use reindex()
+        (ValueError, lambda: reindex("scanpy/pca", PCA, base, [], f"{tmp}/pc.zarr")),                  # keeps the index: use step()
+        (ValueError, lambda: open_view(nb, outs)),                                                   # old outputs vs the new base
     ]:
         try:
             f()

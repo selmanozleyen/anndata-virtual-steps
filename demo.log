@@ -45,30 +45,33 @@ errors:
    ValueError: /Users/selman/projects/zarr-overlay-demo/modules/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
    ValueError: /Users/selman/projects/zarr-overlay-demo/modules/scanpy/pca/meta.yml: params must be explicit, missing ['out']
    ValueError: 'obsm.pca.0' is part of an array (['obsm', 'pca', 0]), not a whole field
-   ValueError: scanpy_filter_cells reindexes obs: its result is a new base, not an output
+   ValueError: scanpy_filter_cells reindexes obs: use reindex(), its result is a new base
+   ValueError: scanpy_pca keeps the obs/var index: use step(), it writes an output
+   ValueError: output $TMP/pca.zarr was written for base 53d01213ae0492e0, this base is 78d9a47a4cd8a35b ($TMP/filtered.zarr)
 all declarations match the tools
-### good chain: SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+### good chain: SCANPY_FILTER_CELLS (new base) -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/nf/work
-[PROCESS 53/c91944] SCANPY_PCA (scanpy/pca small)
-[PROCESS 35/6df619] SCANPY_NEIGHBORS (scanpy/neighbors small)
-[PROCESS fe/d749e0] SQUIDPY_SPATIAL_NEIGHBORS_KNN (squidpy/spatial_neighbors_knn small)
-[PROCESS 13/26c174] VIRTUAL_COMPOSE (small)
-[PROCESS c0/0c7b24] SCANPY_UMAP (scanpy/umap small)
-fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.spatial, obsm.umap, obsp.neighbors, obsp.neighbors_distances, obsp.spatial_connectivities, obsp.spatial_distances, uns.neighbors, uns.pca, uns.source, uns.spatial_neighbors, uns.umap, var.gene_type, varm.pca]
+[PROCESS 1c/3a1b56] SCANPY_FILTER_CELLS (scanpy/filter_cells small)
+[PROCESS 96/1d8052] SCANPY_PCA (scanpy/pca small)
+[PROCESS cc/caf10e] SCANPY_NEIGHBORS (scanpy/neighbors small)
+[PROCESS d3/6b6eaf] SQUIDPY_SPATIAL_NEIGHBORS_KNN (squidpy/spatial_neighbors_knn small)
+[PROCESS 69/685c1d] VIRTUAL_COMPOSE (small)
+[PROCESS 97/0020cd] SCANPY_UMAP (scanpy/umap small)
+fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.n_genes, obsm.X_umap_old, obsm.pca, obsm.spatial, obsm.umap, obsp.neighbors, obsp.neighbors_distances, obsp.spatial_connectivities, obsp.spatial_distances, uns.neighbors, uns.pca, uns.source, uns.spatial_neighbors, uns.umap, var.gene_type, varm.pca]
 base: small.json
 outputs: [scanpy_umap.zarr]
-[SUCCESS] completed=5 failed=0 cached=0
+[SUCCESS] completed=6 failed=0 cached=0
 ### miswired chain: SCANPY_UMAP -> SCANPY_PCA -> SCANPY_NEIGHBORS
   SCANPY_UMAP on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
-    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'fields.nf' at line: 25
+    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'fields.nf' at line: 26
 [FAILED] completed=0 failed=0 cached=0
 ### result of the good chain: composed refs (base + pca + neighbors + spatial neighbors) + SCANPY_UMAP's output on top
-VIRTUAL_COMPOSE wrote 48 kB of kerchunk refs
-composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_umap_old', 'obsm.pca', 'obsm.spatial', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'obsp.spatial_connectivities', 'obsp.spatial_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.spatial_neighbors', 'uns.umap', 'var.gene_type', 'varm.pca']
-umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 2000 × 500
-    obs: 'cell_type', 'batch', 'n_counts'
+VIRTUAL_COMPOSE wrote 51 kB of kerchunk refs
+composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obs.n_genes', 'obsm.X_umap_old', 'obsm.pca', 'obsm.spatial', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'obsp.spatial_connectivities', 'obsp.spatial_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.spatial_neighbors', 'uns.umap', 'var.gene_type', 'varm.pca']
+umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 1572 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'n_genes'
     var: 'gene_type'
     uns: 'umap'
     obsm: 'umap'
-{'fields': ['obsm.umap', 'uns.umap'], 'base': '2eda129f5a47738b', 'semantics': {'obsm.umap': 'embedding'}, 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}
+{'fields': ['obsm.umap', 'uns.umap'], 'base': '5f363b0a831c0661', 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}

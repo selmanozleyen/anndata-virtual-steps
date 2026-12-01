@@ -17,17 +17,17 @@ dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream ye
 |---|---|
 | `modules/<tool>/<name>/meta.yml` | the `anndata:` declaration per module: `scanpy/{pca,neighbors,umap,highly_variable_genes,filter_cells}`, `squidpy/spatial_neighbors_knn` |
 | `fields.py` | `load` (declaration + params), `open_view`, `write_output`, `fields_of`, `select`, `base_hash`, `split` |
-| `run_step.py` | one step: `step(module, params, base, outputs, out)` = `open_view(only=reads)` → the tool's function → `write_output`. Adding a tool = a `meta.yml` + one `FUNCS` entry. |
+| `run_step.py` | `step(module, params, base, outputs, out)` = `open_view(only=reads)` → the tool's function → `write_output`; `reindex(...)` writes a new base instead. Adding a tool = a `meta.yml` + one `FUNCS` entry. |
 | `virtual_compose.py` | `VIRTUAL_COMPOSE`: base + outputs → one kerchunk reference file; `open_refs(out)` opens it |
 | `check_declarations.py` | fails if a declaration stops matching what scanpy reads/writes, or uses deprecated scanpy API; checks outputs + compose |
-| `nf/` | `fields.nf` (Groovy side), `step.nf` (one `STEP` process, used as `SCANPY_PCA`, `SQUIDPY_SPATIAL_NEIGHBORS_KNN`, …), `main.nf` (good and miswired chains); `bin/` links the scripts |
+| `nf/` | `fields.nf` (Groovy side), `step.nf` (`STEP` for output-writing modules, `REINDEX` for index-changing ones, used as `SCANPY_PCA`, `SCANPY_FILTER_CELLS`, …), `main.nf` (good and miswired chains); `bin/` links the scripts |
 | `demo.sh` → `demo.log` | runs all of the above |
 
 ```bash
 uv sync                                                       # needs ../VirtualiZarr on branch `anndata`
 uv run python make_data.py 2000 500 data/small.zarr
 uv run python check_declarations.py
-cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_FILTER_CELLS -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 ~/.local/bin/nextflow run main.nf --chain miswired            # SCANPY_UMAP first: fails, nothing submitted
 ```
 
@@ -52,18 +52,17 @@ anndata:
     "${use}": {}                      # e.g. X, layers.log1p
     "${mask}": {}                     # e.g. var.highly_variable; dropped when mask is null
   writes:
-    "${out}": {shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.pca
+    "${out}": {shape: [n_obs, "${n_comps}"]}   # e.g. obsm.pca
     "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}
     "uns.${out#*.}": {}
-  # reindexes: obs                    # changes the obs index (drops, reorders or adds cells): the result is a new base, refused as a step
+  # reindexes: obs                    # changes the obs index (drops or reorders cells): the step writes a new base, see below
 ```
 
 - **Every param is explicit.** A missing or undeclared param fails in Python (`load`) and Groovy (`declaration`), so field names never come from
   tool defaults or presets.
 - **Templates**, same in Python and Groovy: `${p}` is the value (the entry is dropped if p is null); `${p#*.}` is the key of a field-valued p
   (`obsm.pca` → `pca`), needed because scanpy names secondary outputs after the primary one.
-- **Write options:** `shape` (ints, `n_obs`, `n_vars`, `"${param}"`), `semantics` (recorded in the output's attrs, not checked yet), and
-  `when: <param>` (keep the entry only if the param is set). Reads take no options.
+- **Write options:** `shape` (ints, `n_obs`, `n_vars`, `"${param}"`) and `when: <param>` (keep the entry only if the param is set). Reads take no options.
 - **Tool params as they are:** scanpy ≥ 1.13 takes accessor strings (`out: obsm.pca`), so the template is `"${out}"`; squidpy still takes plain keys
   (`spatial_key: spatial`, `key_added: spatial`), so its declaration builds the field: `"obsm.${spatial_key}"`, `"obsp.${key_added}_connectivities"`.
 - **Names follow scanpy's v2 preset:** `obsm.pca` (+ `varm.pca`, `uns.pca`), `obsm.umap` (+ `uns.umap`). The preset has no neighbors entry; we use
@@ -78,12 +77,25 @@ anndata:
 
 ```json
 {"anndata_output": {"fields": ["obsm.umap", "uns.umap"], "base": "53d01213ae0492e0",
-  "semantics": {"obsm.umap": "embedding"}, "params": {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}}}
+  "params": {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}}}
 ```
 
 `base` = sha256 of obs_names + var_names. `open_view(base, outputs)` refuses an output written for another base and attaches only each output's
 `fields` (not its copy of the annotations). In the demo, `scanpy_umap.zarr` is 69 kB: annotations + a 2000 × 2 embedding. Nextflow names each output
 after its process alias, so one module can run twice in a chain.
+
+## Steps that change the obs/var index (`reindexes`)
+
+Filtering or reordering cells/genes can't write a small output: every obs/var-aligned field (X, layers, obsm, obsp, …) changes too. Such a module
+declares `reindexes: obs` (or `var`) and runs as **`REINDEX`** instead of `STEP`:
+- `run_step.reindex` runs the tool on its declared reads, then takes the whole view (base + outputs so far), re-indexes it to the obs/var names
+  the tool left (`view[adata.obs_names, adata.var_names]`, lazy), adds the tool's writes, and writes it as a **new base** (`write_base`).
+- Nextflow: `REINDEX` emits `[meta + writes, new_base, []]`, so downstream steps start from the new base with no outputs. `checkFields` refuses
+  a reindexing module under `STEP` and a non-reindexing one under `REINDEX` before submission.
+- The new base has new names, hence a new base hash: outputs written for the old base are refused (`open_view`).
+
+This is the one place data is copied. In the demo `SCANPY_FILTER_CELLS` keeps 1572 of 2000 cells. `write_base` loads the view into memory first;
+for big data it would write the lazy view chunk by chunk.
 
 ## VIRTUAL_COMPOSE: VirtualiZarr references
 
@@ -95,7 +107,8 @@ after its process alias, so one module can run twice in a chain.
 - `open_refs(out)` opens it (`KerchunkJSONParser` → `ManifestStore`) for `ad.read_zarr` and `read_lazy`. `open_view` and the modules accept a `.json`
   base, so steps can run on top.
 
-In the demo (2000 × 500) `VIRTUAL_COMPOSE` combines the base with the pca, neighbors and spatial-neighbors outputs into **48 kB of JSON** in ~2.5 s
+In the demo (1572 × 500 after filtering) `VIRTUAL_COMPOSE` combines the new base with the pca, neighbors and spatial-neighbors outputs into
+**51 kB of JSON** in ~2.5 s
 (mostly imports) and reads back with the same fields, values, uns params and base hash as `open_view(base, outputs)`.
 
 The refs are absolute paths into the base and the upstream `work/` dirs: valid only while those files exist, and kerchunk refs don't detect changed
@@ -105,11 +118,11 @@ files. To publish something self-contained, materialize it: `ad.read_zarr(open_r
 
 | when | where | check |
 |---|---|---|
-| **before submission** (task creation) | `fields.nf checkFields`, in the process `script:` block | params explicit and declared; `meta.fields` contains every read; no write clashes with an existing field; no `reindexes` step. On failure: `completed=0 failed=0`. |
+| **before submission** (task creation) | `fields.nf checkFields`, in the process `script:` block | params explicit and declared; `meta.fields` contains every read; no write clashes with an existing field; `reindexes` modules only under `REINDEX`. On failure: `completed=0 failed=0`. |
 | pipeline start | `fields.nf zarrFields(base)` | initial `meta.fields` from the base's consolidated `zarr.json`, with no job |
-| task start | `run_step.step` → `open_view(base, outputs, only=reads)` | no `reindexes` step; output base hash = base hash; required reads present. The view holds **only** the declared reads. |
+| task start | `run_step.step` / `reindex` → `open_view(base, outputs, only=reads)` | right entry point for `reindexes`; output base hash = base hash; required reads present. The view holds **only** the declared reads. |
 | task end | `write_output` | no undeclared new field, no missing write, shape |
-| `demo.sh` | `check_declarations.py` | 12 (module, params) cases against the real scanpy and squidpy with `FutureWarning` as error, plus outputs → compose → UMAP on top |
+| `demo.sh` | `check_declarations.py` | 12 (module, params) cases against the real scanpy and squidpy with `FutureWarning` as error, plus outputs → reindex (new base) → compose → UMAP on top |
 
 Each module emits `[meta + [fields: meta.fields + WRITES], base, outputs so far]`; `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so SCANPY_UMAP's
 base is the composed refs. The miswired chain in `demo.log`:
@@ -154,12 +167,9 @@ run several steps in one task (one task can write several outputs).
 
 1. **Explicit params everywhere.** Pipelines must spell out `use`/`out`, e.g. in nf-core `modules.config`. Should v2-preset names be the
    pipeline convention?
-2. **Semantics vocabulary.** `semantics` is recorded on writes but never compared. CELLxGENE fixes layout, not labels (its schema 3.0 deprecated
-   `uns.X_normalization`/`layer_descriptions`; checked only via search). LaminDB validates obs/var features via
-   `Schema(otype="AnnData", slots={"obs", "var.T"})`, not matrix semantics. A small vocabulary would be new, and is worth raising with scverse.
-3. **Overwrite/delete.** Writing an existing field fails, there is no delete, and an output `X` isn't composable yet.
-4. **Outputs carry base annotations only.** obs columns added by earlier steps (e.g. `obs.leiden`) aren't copied into later outputs. Should they be?
-5. **h5ad bases:** `VIRTUAL_COMPOSE` parses them (HDFParser + #1142), but `zarrFields` only reads zarr, so `meta.fields` needs a listing job or a
+2. **Overwrite/delete.** Writing an existing field fails, there is no delete, and an output `X` isn't composable yet.
+3. **Outputs carry base annotations only.** obs columns added by earlier steps (e.g. `obs.leiden`) aren't copied into later outputs. Should they be?
+4. **h5ad bases:** `VIRTUAL_COMPOSE` parses them (HDFParser + #1142), but `zarrFields` only reads zarr, so `meta.fields` needs a listing job or a
    samplesheet column.
 
 ## Caveats for references into Nextflow work dirs

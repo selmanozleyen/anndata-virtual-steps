@@ -6,6 +6,6 @@ anndata:
     "${use}": {}  # e.g. X, layers.log1p
     "${mask}": {}  # e.g. var.highly_variable; null = all genes
   writes:
-    "${out}": {shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.pca (scanpy v2 preset name)
+    "${out}": {shape: [n_obs, "${n_comps}"]}   # e.g. obsm.pca (scanpy v2 preset name)
     "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}
     "uns.${out#*.}": {}

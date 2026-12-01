@@ -19,8 +19,9 @@ def entries(Map m, Map p) {             // resolved field -> spec; dropped if it
         .collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, _v -> k }
 }
 
-def checkFields(Map meta, String process, Map d) {
-    if (d.reindexes) error("${process} reindexes ${d.reindexes}: its result is a new base, not an output")
+def checkFields(Map meta, String process, Map d, boolean reindex = false) {
+    if (d.reindexes && !reindex) error("${process} reindexes ${d.reindexes}: run it with REINDEX, its result is a new base")
+    if (!d.reindexes && reindex) error("${process} keeps the obs/var index: run it with STEP, it writes an output")
     def missing = d.reads.keySet().findAll { k -> !(k in meta.fields) }
     if (missing) error("${process} on '${meta.id}' reads ${missing}, which no upstream step provides.\n  available: ${meta.fields}")
     def clash = d.writes.keySet().findAll { k -> k in meta.fields }

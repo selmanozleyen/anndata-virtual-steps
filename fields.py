@@ -133,24 +133,39 @@ def _check(path, v, spec, shape):
         raise ValueError(f"{path}: shape {v.shape}, declared {spec['shape']}")
 
 
-def write_output(out, adata, decl, before, base):
-    """Write a step's output: the base's obs/var + the declared `writes` of `adata` (after the step ran), as a
-    self-sufficient zarr AnnData. Fails on an undeclared new field, a declared field not written, or a shape
-    mismatch."""
+def _writes(adata, decl, before):
+    """The step's declared writes, after checking them against what it actually did."""
     writes, have = decl["writes"], fields_of(adata)
     undeclared = sorted(have - set(before) - set(writes))
     missing = sorted(p for p in writes if p not in have)
     if undeclared or missing:
         raise ValueError(f"{decl['name']}: undeclared writes {undeclared}, declared but not written {missing}")
+    for path in writes:
+        _check(path, get(adata, path), writes[path], adata.shape)
+    return sorted(writes)
+
+
+def write_output(out, adata, decl, before, base):
+    """Write a step's output: the base's obs/var + the declared `writes` of `adata` (after the step ran), as a
+    self-sufficient zarr AnnData. Fails on an undeclared new field, a declared field not written, or a shape
+    mismatch."""
+    fields = _writes(adata, decl, before)
     b = read_lazy(base)
     o = ad.AnnData(obs=b.obs, var=b.var).to_memory()  # annotations only
-    for path in sorted(writes):
-        v = get(adata, path)
-        _check(path, v, writes[path], adata.shape)
-        put(o, path, v)
+    for path in fields:
+        put(o, path, get(adata, path))
     o.write_zarr(out)
     zarr.open_group(out, mode="r+").attrs[ATTR] = {
-        "fields": sorted(writes), "base": base_hash(adata),
-        "semantics": {p: s["semantics"] for p, s in writes.items() if s.get("semantics")},  # recorded, not checked
-        "params": decl["params"]}
+        "fields": fields, "base": base_hash(adata), "params": decl["params"]}
+    return out
+
+
+def write_base(out, view, adata, decl, before):
+    """A `reindexes` step's result: the whole view (base + earlier outputs) re-indexed to the obs/var names the step
+    left (dropped, reordered), plus its declared writes, written as a new base."""
+    fields = _writes(adata, decl, before)
+    new = view[adata.obs_names, adata.var_names].to_memory()  # ponytail: in memory; write the lazy view chunk-wise for big data
+    for path in fields:
+        put(new, path, get(adata, path))
+    new.write_zarr(out)
     return out

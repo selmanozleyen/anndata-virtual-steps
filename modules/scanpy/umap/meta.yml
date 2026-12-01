@@ -6,5 +6,5 @@ anndata:
     "${use}": {}  # connectivities, e.g. obsp.neighbors
     "${rep}": {}  # e.g. obsm.pca
   writes:
-    "${out}": {shape: [n_obs, 2], semantics: embedding}   # e.g. obsm.umap (scanpy v2 preset name)
+    "${out}": {shape: [n_obs, 2]}   # e.g. obsm.umap (scanpy v2 preset name)
     "uns.${out#*.}": {}

@@ -6,7 +6,7 @@ NF=${NF:-~/.local/bin/nextflow}
 [ -d data/small.zarr ] || uv run python make_data.py 2000 500 data/small.zarr
 echo "### check_declarations.py"; uv run python check_declarations.py
 cd nf
-echo "### good chain: SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP"; $NF run main.nf -ansi-log false 2>&1 | grep -v "is available"
+echo "### good chain: SCANPY_FILTER_CELLS (new base) -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP"; $NF run main.nf -ansi-log false 2>&1 | grep -v "is available"
 echo "### miswired chain: SCANPY_UMAP -> SCANPY_PCA -> SCANPY_NEIGHBORS"; $NF run main.nf -ansi-log false --chain miswired 2>&1 | grep -E "reads|available:|completed=" 
 cd ..
 echo "### result of the good chain: composed refs (base + pca + neighbors + spatial neighbors) + SCANPY_UMAP's output on top"
