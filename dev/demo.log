@@ -1,5 +1,5 @@
 ### 1. declarations vs the real scanpy/squidpy
-24 passed in 24.85s
+24 passed in 22.41s
 
 ### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)
 
@@ -22,7 +22,7 @@ Step options
   --min_genes        [integer] scanpy/filter_cells: minimum genes per cell [default: 45] 
   --n_comps          [integer] scanpy/pca: number of components [default: 30] 
   --spatial_radius   [number]  squidpy/spatial_neighbors_radius: neighbour radius [default: 50.0] 
- !! Hiding 1 param(s), use the `--showHidden` parameter to show them !!
+ !! Hiding 2 param(s), use the `--showHidden` parameter to show them !!
 ------------------------------------------------------
 
 
@@ -42,17 +42,17 @@ The following invalid input values have been detected:
 $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS 7a/f430e4] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS d8/6a162a] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS 27/a6cdec] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS 1c/628afd] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
-[PROCESS 50/a24b59] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
-[PROCESS bc/35c19d] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS 96/711abd] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS e0/f58182] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS e2/f55b74] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS 3c/a18bea] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS 26/8a5c51] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[PROCESS 32/7afc34] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 12/632753] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS 6d/ec1968] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS b8/27988c] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
+[PROCESS ae/2b354b] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
+[PROCESS 9e/fd785c] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS f3/3bd151] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS cc/440126] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS 45/f883f5] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 97/276c51] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS 2e/af51fd] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
 [SUCCESS] completed=11 failed=0 cached=0
 
@@ -62,13 +62,13 @@ $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 
 [SUCCESS] completed=0 failed=0 cached=11
 
-$ nextflow run dev/miswired.nf --input assets/samplesheet.csv --outdir results -ansi-log false
-[PIPELINE] miswired.nf | profile=standard
+$ nextflow run . --entry MISWIRED --input assets/samplesheet.csv --outdir results -ansi-log false
+[PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[ERROR] ERROR ~ Error executing process > 'SCANPY_UMAP (sampleB)'
+[ERROR] ERROR ~ Error executing process > 'MISWIRED:SCANPY_UMAP (sampleA)'
 
 Caused by:
-  scanpy_umap on 'sampleB' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
+  scanpy_umap on 'sampleA' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
     available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obs, sample], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 17
 
 
@@ -81,10 +81,10 @@ Caused by:
 $ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS e7/5125ae] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
-[PROCESS 1b/a8138a] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS 12/0f6b9e] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS 44/2077b8] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
+[PROCESS ff/86a8fc] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
+[PROCESS 9b/597141] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS a3/96360e] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS 85/a4324f] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
 [ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT'
 
 Caused by:

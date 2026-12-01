@@ -67,7 +67,7 @@ uv sync                                                                 # needs 
 make -C ../nf-anndata install    # nf-anndata 0.6.0 = nictru/nf-anndata + PR #1 (branch anndata-fields), until released (JDK 17+)
 nextflow run . --help
 nextflow run . --input assets/samplesheet.csv --outdir results             # the good chain
-nextflow run dev/miswired.nf --input assets/samplesheet.csv --outdir results  # UMAP first: fails before submitting anything
+nextflow run . --entry MISWIRED --input assets/samplesheet.csv --outdir results  # UMAP first: fails before submitting anything
 nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad # 500 vs 400 genes: concat fails before submission
 uv run pytest                                                           # declarations vs the tools, outputs, SELECT, compose, concat
 dev/demo.sh                                                             # all of the above (+ -resume) -> dev/demo.log

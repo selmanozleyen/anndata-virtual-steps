@@ -1,4 +1,6 @@
 """SELECT: base + outputs -> a new base re-indexed to a list of obs (or var) names: subset, reorder or repeat."""
+import warnings
+
 import pandas as pd
 from anndata_fields import write_base
 
@@ -13,7 +15,9 @@ def write_selection(out, view, names, axis="obs", make_unique=False):
         raise KeyError(f"{len(missing)} {axis} names are not in the base, e.g. {list(missing[:3])}")
     if (dups := int(names.duplicated().sum())) and not make_unique:
         raise ValueError(f"{dups} {axis} names repeat; pass make_unique: true to rename them ({axis}_names_make_unique)")
-    new = (view[names] if axis == "obs" else view[:, names]).to_memory()  # ponytail: in memory; write lazily for big data
+    with warnings.catch_warnings():  # repeats only get here with make_unique, which renames them right below
+        warnings.filterwarnings("ignore", r"(Observation|Variable) names are not unique", UserWarning)
+        new = (view[names] if axis == "obs" else view[:, names]).to_memory()  # ponytail: in memory; write lazily for big data
     if make_unique:
         getattr(new, f"{axis}_names_make_unique")()
     return write_base(out, new)

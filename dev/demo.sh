@@ -17,7 +17,7 @@ run $NF run . --help
 run $NF run . --input assets/samplesheet.csv -ansi-log false                      # no --outdir: validation error
 run $NF run . --input assets/samplesheet.csv --outdir results -ansi-log false     # the good chain
 run $NF run . --input assets/samplesheet.csv --outdir results -ansi-log false -resume   # nothing reruns
-run $NF run dev/miswired.nf --input assets/samplesheet.csv --outdir results -ansi-log false   # UMAP first: fails before submission
+run $NF run . --entry MISWIRED --input assets/samplesheet.csv --outdir results -ansi-log false   # UMAP first: fails before submission
 run $NF run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails before submission
 
 echo; echo "### 3. what was published"

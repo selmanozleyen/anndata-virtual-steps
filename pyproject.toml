@@ -8,6 +8,7 @@ dependencies = [
     "arro3-core>=0.9.1",  # obstore listings in VirtualiZarr's parsers
     "dask>=2026.11.0",  # anndata read_lazy
     "fsspec",
+    "obspec-utils>=0.9.0",
     "scanpy>=1.13.0",
     "scipy>=1.18.1",
     "squidpy>=1.8.4",
@@ -27,6 +28,14 @@ packages = ["src/anndata_fields"]
 
 [tool.pytest.ini_options]
 testpaths = ["dev"]
+filterwarnings = [
+    "error",
+    # upstream, not ours:
+    "ignore:Import from `scanpy.io` instead:FutureWarning",                          # squidpy 1.8.4 imports scanpy's old path
+    "ignore::pandas.errors.Pandas4Warning",                                           # anndata (dev branch) sets deprecated pandas options
+    "ignore:Consolidated metadata is currently not part:zarr.errors.ZarrUserWarning",  # zarr's v3 spec note
+    "ignore:Did not read zarr as consolidated:UserWarning",                           # anndata read_lazy of kerchunk refs (no consolidated metadata)
+]
 
 [tool.uv.sources]
 virtualizarr = { path = "../VirtualiZarr", editable = true }

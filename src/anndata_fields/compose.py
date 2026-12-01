@@ -15,7 +15,7 @@ from pathlib import Path
 import zarr
 from obstore.store import LocalStore
 from virtualizarr.parsers import HDFParser, ZarrParser
-from virtualizarr.registry import ObjectStoreRegistry
+from obspec_utils.registry import ObjectStoreRegistry
 from virtualizarr.writers.kerchunk import manifestgroup_to_kerchunk_refs
 from anndata_fields import ATTR, X
 
