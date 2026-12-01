@@ -1,7 +1,6 @@
 nextflow.enable.types = true
 
 include { paramsHelp; validateParameters; samplesheetToList } from 'plugin/nf-schema'
-include { anndataMeta                                       } from 'plugin/nf-anndata'
 
 // What flows between the AnnData modules: a base, the output stores written for it, and the fields they hold
 // (field ids are anndata.acc JSON lists). Modules take it plus their own params, and return it.
@@ -27,7 +26,7 @@ workflow PIPELINE_INITIALISATION {
     validateParameters()
     // one record per sample: the base, no outputs yet, and its fields / shapes / n_vars from metadata (no job)
     samples = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json")).map { row ->
-        def m = anndataMeta(row[1])
+        def m = AnnDataFields.anndataMeta(row[1])  // lib/AnnDataFields.groovy
         record(id: row[0].id, meta: null, base: row[1], outputs: [].toSet(), fields: m.fields, shapes: m.shapes, n_vars: m.n_vars)
     }
 

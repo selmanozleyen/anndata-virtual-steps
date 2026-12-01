@@ -1,7 +1,5 @@
 nextflow.enable.types = true
 
-include { anndataStep } from 'plugin/nf-anndata'
-
 process SCANPY_HIGHLY_VARIABLE_GENES {
     tag "${id}"
     label 'process_medium'
@@ -46,6 +44,6 @@ process SCANPY_HIGHLY_VARIABLE_GENES {
 
     script:
     // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
-    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [n_top_genes: n_top_genes, use: use, batch: batch])
+    anndata = AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [n_top_genes: n_top_genes, use: use, batch: batch])
     template('highly_variable_genes.py')
 }

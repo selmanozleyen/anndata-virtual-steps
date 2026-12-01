@@ -1,7 +1,5 @@
 nextflow.enable.types = true
 
-include { anndataStep } from 'plugin/nf-anndata'
-
 process SCANPY_FILTER_CELLS {
     tag "${id}"
     label 'process_medium'
@@ -47,6 +45,6 @@ process SCANPY_FILTER_CELLS {
 
     script:
     // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
-    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [min_genes: min_genes, min_counts: min_counts, out: out])
+    anndata = AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [min_genes: min_genes, min_counts: min_counts, out: out])
     template('filter_cells.py')
 }

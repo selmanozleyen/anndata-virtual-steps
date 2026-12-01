@@ -2,7 +2,7 @@
 
 Each case runs the tool on an AnnData holding ONLY its declared reads (they suffice), checks it wrote exactly the
 declared writes with the declared shapes, that each read is needed, and that obs/var never change (only SELECT does).
-Declarations are resolved by the nf-anndata plugin (dev/declarations.nf), like in the pipeline.
+Declarations are resolved by lib/AnnDataFields.groovy (via dev/declarations.nf), like in the pipeline.
 usage: uv run pytest
 """
 import json
@@ -55,15 +55,42 @@ CASES = {  # scanpy v2-preset names
 }
 
 
+def groovy(cases, tmp):
+    """Run lib/AnnDataFields.groovy on cases ([kind, ...]) in one nextflow run; a result or {"error": message} each."""
+    (tmp / "cases.json").write_text(json.dumps(cases))
+    nf = os.environ.get("NF") or shutil.which("nextflow")
+    subprocess.run([nf, "-q", "run", ROOT / "dev/declarations.nf", "-lib", ROOT / "lib", "--cases", tmp / "cases.json", "--out", tmp / "out.json"],
+                   cwd=ROOT, check=True, capture_output=True)
+    return json.loads((tmp / "out.json").read_text())
+
+
+BAD = {  # declarations that must fail, not silently drop entries
+    "missing [out]": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None}),
+    "not declared under anndata.params": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None, "out": ["obsm", "pca"], "key_added": "pc"}),
+    "not a whole field": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None, "out": ["obsm", "pca", 0]}),
+    "can't put key_added": ("squidpy/spatial_neighbors_radius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": ["x"]}),
+}
+
+
 @pytest.fixture(scope="session")
 def decls(tmp_path_factory):
-    """Every case's declaration, resolved by the plugin in one nextflow run."""
-    tmp = tmp_path_factory.mktemp("decls")
-    (tmp / "cases.json").write_text(json.dumps(list(CASES.values())))
-    nf = os.environ.get("NF") or shutil.which("nextflow")
-    subprocess.run([nf, "-q", "run", ROOT / "dev/declarations.nf", "--cases", tmp / "cases.json", "--out", tmp / "decls.json"],
-                   cwd=ROOT, check=True, capture_output=True)
-    return dict(zip(CASES, json.loads((tmp / "decls.json").read_text())))
+    """Every case's declaration (and the BAD ones' errors), resolved by lib/AnnDataFields.groovy in one nextflow run."""
+    cases = list(CASES.items()) + list(BAD.items())
+    out = groovy([["decl", m, p] for _, (m, p) in cases], tmp_path_factory.mktemp("decls"))
+    return {name: r for (name, _), r in zip(cases, out)}
+
+
+@pytest.mark.parametrize("message", BAD)
+def test_bad_declarations_fail(message, decls):
+    assert message in decls[message].get("error", ""), decls[message]
+
+
+def test_groovy_reads_what_python_reads(src, tmp_path):
+    """lib/AnnDataFields.anndataMeta (zarr metadata only) sees the fields anndata sees, with informative shapes."""
+    base = write_base(f"{tmp_path}/base.zarr", src)
+    meta = groovy([["meta", base]], tmp_path)[0]
+    assert {tuple(f) for f in meta["fields"]} == fields_of(read_lazy(base))
+    assert meta["n_vars"] == src.n_vars and meta["shapes"]["[obsm, pca]"] == ["n_obs", 20]
 
 
 @pytest.fixture(scope="session")

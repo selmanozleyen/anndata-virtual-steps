@@ -1,7 +1,5 @@
 nextflow.enable.types = true
 
-include { anndataStep } from 'plugin/nf-anndata'
-
 process SCANPY_PCA {
     tag "${id}"
     label 'process_medium'
@@ -47,6 +45,6 @@ process SCANPY_PCA {
 
     script:
     // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
-    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [n_comps: n_comps, use: use, mask: mask, out: out])
+    anndata = AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [n_comps: n_comps, use: use, mask: mask, out: out])
     template('pca.py')
 }

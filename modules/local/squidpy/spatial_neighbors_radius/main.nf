@@ -1,7 +1,5 @@
 nextflow.enable.types = true
 
-include { anndataStep } from 'plugin/nf-anndata'
-
 process SQUIDPY_SPATIAL_NEIGHBORS_RADIUS {
     tag "${id}"
     label 'process_medium'
@@ -47,6 +45,6 @@ process SQUIDPY_SPATIAL_NEIGHBORS_RADIUS {
 
     script:
     // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
-    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [spatial_key: spatial_key, library_key: library_key, radius: radius, key_added: key_added])
+    anndata = AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [spatial_key: spatial_key, library_key: library_key, radius: radius, key_added: key_added])
     template('spatial_neighbors_radius.py')
 }
