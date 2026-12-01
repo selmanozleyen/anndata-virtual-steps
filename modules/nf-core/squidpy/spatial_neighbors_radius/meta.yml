@@ -37,7 +37,7 @@ output:
           description: input meta with `fields` + this step's writes
       - files:
           type: file
-          description: "the input base and output stores, plus this step's output store (base obs/var + its `anndata.writes`)"
+          description: "the input base and output stores, plus this step's output store (obs/var names + its `anndata.writes`)"
   versions:
     - versions.yml:
         type: file

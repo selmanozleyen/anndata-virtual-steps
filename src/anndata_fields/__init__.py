@@ -6,7 +6,7 @@ A field id is anndata.acc's JSON form (A.to_json): ["obsm", "pca"], ["obs", "bat
 """
 import hashlib
 from pathlib import Path
-import anndata as ad, fsspec, zarr
+import anndata as ad, fsspec, pandas as pd, zarr
 from anndata.acc import A
 
 ATTR = "anndata_output"
@@ -112,14 +112,14 @@ def _writes(adata, decl):
     return sorted(writes, key=str)
 
 
-def write_output(out, adata, decl, base):
-    """Write a step's output: the base's obs/var + the declared writes of `adata` (after the step ran on only its
-    reads), as a self-sufficient zarr AnnData. Fails on an undeclared or missing write, or a shape mismatch."""
+def write_output(out, adata, decl):
+    """Write a step's output: obs/var names only (annotations stay in the base) + the declared writes of `adata`
+    (after the step ran on only its reads), as a zarr AnnData. Fails on an undeclared or missing write, or a shape
+    mismatch."""
     if Path(out).exists():
         raise FileExistsError(f"{out} exists (an input output store has that name): give this step its own ext.prefix")
     fields = _writes(adata, decl)
-    b = read_lazy(base)
-    o = ad.AnnData(obs=b.obs, var=b.var).to_memory()  # annotations only
+    o = ad.AnnData(obs=pd.DataFrame(index=adata.obs_names), var=pd.DataFrame(index=adata.var_names))
     for f in fields:
         put(o, f, get(adata, f))
     o.write_zarr(out)
@@ -134,7 +134,7 @@ def step(decl, base, outputs, out, tool):
     adata = open_view(base, outputs, only=decl["reads"]).to_memory()
     result = tool(adata, **kwargs(decl))
     Path(out).parent.mkdir(exist_ok=True)
-    write_output(out, adata, decl, base)
+    write_output(out, adata, decl)
     return result
 
 

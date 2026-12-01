@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_pca
-description: "sc.pp.pca (scanpy >= 1.13). Output: base annotations + the embedding, loadings and uns entry."
+description: "sc.pp.pca (scanpy >= 1.13). Output: obs/var names + the embedding, loadings and uns entry."
 keywords:
   - scverse
   - scanpy
@@ -35,7 +35,7 @@ output:
           description: input meta with `fields` + this step's writes
       - files:
           type: file
-          description: "the input base and output stores, plus this step's output store (base obs/var + its `anndata.writes`)"
+          description: "the input base and output stores, plus this step's output store (obs/var names + its `anndata.writes`)"
   versions:
     - versions.yml:
         type: file

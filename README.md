@@ -4,7 +4,7 @@ Declared AnnData fields for pipeline steps (scanpy, squidpy, …), outputs that 
 
 Each step (nf-core scverse module) states which AnnData fields it **reads** and **writes**:
 - An immutable **base** (h5ad or zarr, outside `work/`) is never copied.
-- Each step writes an **output**: a self-sufficient zarr AnnData holding the base's annotations (obs/var, so names and shape) plus **only the
+- Each step writes an **output**: a zarr AnnData holding the obs/var names (so the shape) plus **only the
   fields that step wrote**. For PCA that's `[obsm, pca]`, `[varm, pca]` and `[uns, pca]`. `ad.read_zarr("scanpy_pca.zarr")` works on its own.
 - Later steps read base + outputs lazily.
 - **`ANNDATA_VIRTUALCOMPOSE`** turns base + outputs into one AnnData made of VirtualiZarr references (a readable kerchunk JSON, no data copied). Further
@@ -43,7 +43,7 @@ A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/sca
    params as anndata.acc refs (`sc.pp.pca(adata, use=A.layers["log1p"], ...)`) and writes the output store.
 2. **Every naming param is explicit** (`use`, `out`, …), so field names never come from tool defaults. Default names follow
    scanpy's v2 preset: `[obsm, pca]`, `[obsm, umap]`, `[obsp, neighbors]`.
-3. **A module's output is an output store**: base obs/var plus only its declared writes, with root attr
+3. **A module's output is an output store**: obs/var names plus only its declared writes (annotations stay in the base), with root attr
    `anndata_output = {fields, base (hash of obs/var names), params}`.
 4. **Channels carry `[meta, base, outputs]`; `meta` has `fields`, `shapes`, `n_obs`, `n_vars`** (from the base's zarr metadata at pipeline
    start, then each step's declared writes). A module checks its reads against `meta.fields` before submission and emits `meta + writes`;

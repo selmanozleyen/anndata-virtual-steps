@@ -94,8 +94,9 @@ def test_outputs_select_compose(decls, src, tmp_path):
     outs = [f"{tmp_path}/pca.zarr", f"{tmp_path}/neighbors.zarr"]
     step(decls["pca"], base, [], outs[0], sc.pp.pca)
     step(decls["neighbors"], base, outs[:1], outs[1], sc.pp.neighbors)
-    alone = ad.read_zarr(outs[0])  # self-sufficient: base annotations + only what PCA wrote
-    assert fields_of(alone) == {("obs", "batch"), ("obsm", "pca"), ("varm", "pca"), ("uns", "pca")} and alone.shape == src.shape
+    alone = ad.read_zarr(outs[0])  # obs/var names + only what PCA wrote; annotations stay in the base
+    assert fields_of(alone) == {("obsm", "pca"), ("varm", "pca"), ("uns", "pca")} and alone.shape == src.shape
+    assert alone.obs_names.equals(src.obs_names) and alone.var_names.equals(src.var_names)
     np.testing.assert_allclose(alone.obsm["pca"], src.obsm["pca"], rtol=1e-4, atol=1e-4)
     v = open_view(base, outs)
     assert abs(v.obsp["neighbors"].compute() - src.obsp["neighbors"]).max() < 1e-5
@@ -120,15 +121,15 @@ def test_outputs_select_compose(decls, src, tmp_path):
     step(decls["umap"], vc, [], u, sc.tl.umap)  # UMAP on top of the composed store
     m = open_view(vc, [u])[:50].to_memory()
     assert m.obsm["umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,) and ("obsp", "neighbors") in fields_of(m)
-    assert fields_of(ad.read_zarr(u)) == {("obs", "batch"), ("obsm", "umap"), ("uns", "umap")}
+    assert fields_of(ad.read_zarr(u)) == {("obsm", "umap"), ("uns", "umap")}
 
     select(src[:200], [X]).write_zarr(f"{tmp_path}/other.zarr")
     for want, match, fn in [
         (KeyError, "required fields missing", lambda: open_view(base, [], only=decls["umap"]["reads"])),
         (ValueError, "was written for base", lambda: open_view(f"{tmp_path}/other.zarr", outs)),
         (ValueError, "was written for base", lambda: open_view(nb, outs)),  # old outputs vs the new base
-        (ValueError, "undeclared writes", lambda: write_output(f"{tmp_path}/x.zarr", m, {**decls["pca"], "writes": []}, base)),
-        (FileExistsError, "ext.prefix", lambda: write_output(outs[0], alone, decls["pca"], base)),
+        (ValueError, "undeclared writes", lambda: write_output(f"{tmp_path}/x.zarr", m, {**decls["pca"], "writes": []})),
+        (FileExistsError, "ext.prefix", lambda: write_output(outs[0], alone, decls["pca"])),
         (ValueError, "repeat", lambda: write_selection(f"{tmp_path}/d.zarr", open_view(base, outs), names)),
         (KeyError, "not in the base", lambda: write_selection(f"{tmp_path}/k.zarr", open_view(base, outs), ["nope"])),
         (ValueError, "no obs names", lambda: write_selection(f"{tmp_path}/e.zarr", open_view(base, outs), [])),
