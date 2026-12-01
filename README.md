@@ -18,10 +18,11 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 - Subset, reorder or repeat cells/genes with `ANNDATA_SELECT` (a list of obs or var names): base + outputs become a new base, and the
   pipeline continues from it. Filtering is an ordinary step that lists the names to keep (`SCANPY_FILTER_CELLS`), then SELECT.
   Repeated names are an error unless `make_unique: true`.
-- Compose base + outputs into one AnnData (`ANNDATA_VIRTUALCOMPOSE`) and keep running steps on top of it.
+- Compose base + outputs into one AnnData (`ANNDATA_VIRTUALCOMPOSE`) and keep running steps on top of it: outputs of steps that
+  don't reindex, on non-overlapping fields, compose across consecutive steps.
 - Concatenate samples along obs without copying (`ANNDATA_VIRTUALCONCAT`).
 
-## Conventions nf-core would need to adopt
+## What's different than nf-core:
 
 A full module in that shape: [`modules/local/scanpy/pca/`](modules/local/scanpy/pca/) (`main.nf`, `meta.yml`, `templates/pca.py`); local until upstreamed.
 
