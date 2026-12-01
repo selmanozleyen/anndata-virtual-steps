@@ -1,0 +1,44 @@
+name: scanpy_umap
+description: sc.tl.umap (scanpy >= 1.13) on a neighbors graph.
+tools:
+  - scanpy:
+      description: Single-Cell Analysis in Python
+      homepage: https://scanpy.readthedocs.io
+      tool_dev_url: https://github.com/scverse/scanpy
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad, or kerchunk refs .json)
+        pattern: "*.{zarr,h5ad,json}"
+    - outputs:
+        type: file
+        description: output stores of earlier steps on this base (`anndata_output` attrs)
+        pattern: "*.zarr"
+  - args:
+      type: map
+      description: the `anndata.params` below, all explicit
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: input meta with `fields` + this step's writes
+      - files:
+          type: file
+          description: "the input base and output stores, plus this step's output store (base obs/var + its `anndata.writes`)"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+anndata:
+  params: [use, rep, out]
+  reads:
+    "${use}": {}  # connectivities, e.g. obsp.neighbors
+    "${rep}": {}  # e.g. obsm.pca
+  writes:
+    "${out}": {shape: [n_obs, 2]}   # e.g. obsm.umap (scanpy v2 preset name)
+    "uns.${out#*.}": {}

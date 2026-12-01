@@ -21,6 +21,8 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 
 ## Conventions nf-core would need to adopt
 
+A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/scanpy/pca/) (`main.nf`, `meta.yml`, `templates/pca.py`).
+
 1. **An `anndata:` section in each scverse module's `meta.yml`.** Fields are anndata accessor strings (`X`, `layers.counts`, `obs.batch`,
    `obsm.pca`, `uns.<key>`), templated by the module's params:
    ```yaml

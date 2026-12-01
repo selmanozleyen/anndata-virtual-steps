@@ -42,8 +42,8 @@ errors:
    KeyError: "required fields missing from $TMP/base.zarr + 0 outputs: ['obsp.neighbors', 'obsm.pca']"
    ValueError: output $TMP/pca.zarr was written for base 53d01213ae0492e0, this base is bcbe20e505bec61e ($TMP/other.zarr)
    ValueError: scanpy_pca: undeclared writes ['X', 'layers.counts', 'obs.batch', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.umap', 'varm.pca'], declared but not written []
-   ValueError: /Users/selman/projects/zarr-overlay-demo/modules/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
-   ValueError: /Users/selman/projects/zarr-overlay-demo/modules/scanpy/pca/meta.yml: params must be explicit, missing ['out']
+   ValueError: ./modules/nf-core/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
+   ValueError: ./modules/nf-core/scanpy/pca/meta.yml: params must be explicit, missing ['out']
    ValueError: 'obsm.pca.0' is part of an array (['obsm', 'pca', 0]), not a whole field
    ValueError: scanpy_filter_cells reindexes obs: use reindex(), its result is a new base
    ValueError: scanpy_pca keeps the obs/var index: use step(), it writes an output
@@ -52,18 +52,18 @@ ok virtual_concat: == ad.concat, lazy across the boundary, 12 chunk refs incl. 3
 all declarations match the tools
 ### good chain: per sample SCANPY_FILTER_CELLS (new bases) -> VIRTUAL_CONCAT -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_RADIUS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 [PIPELINE] main.nf | profile=standard
-[WORKDIR] /Users/selman/projects/zarr-overlay-demo/nf/work
-[PROCESS 52/5714be] SCANPY_FILTER_CELLS (scanpy/filter_cells sampleB)
-[PROCESS 60/157186] SCANPY_FILTER_CELLS (scanpy/filter_cells sampleA)
-[PROCESS c9/f6940d] VIRTUAL_CONCAT
-[PROCESS 76/871910] SCANPY_PCA (scanpy/pca concat)
-[PROCESS b6/f5fef9] SCANPY_NEIGHBORS (scanpy/neighbors concat)
-[PROCESS d5/5e9ff6] SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (squidpy/spatial_neighbors_radius concat)
-[PROCESS fb/cd30f1] VIRTUAL_COMPOSE (concat)
-[PROCESS 89/6a32a1] SCANPY_UMAP (scanpy/umap concat)
+[WORKDIR] ./nf/work
+[PROCESS b6/93e756] SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 4d/d9bf31] SCANPY_FILTER_CELLS (sampleB)
+[PROCESS 15/eeae08] VIRTUAL_CONCAT
+[PROCESS 1b/1ccde6] SCANPY_PCA (concat)
+[PROCESS 88/11d241] SCANPY_NEIGHBORS (concat)
+[PROCESS 76/208057] SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS 5d/ad9832] VIRTUAL_COMPOSE (concat)
+[PROCESS a4/4c2c5e] SCANPY_UMAP (concat)
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.n_genes, obs.sample, obsm.X_umap_old, obsm.pca, obsm.spatial, obsm.umap, obsp.neighbors, obsp.neighbors_distances, obsp.spatial_connectivities, obsp.spatial_distances, uns.neighbors, uns.pca, uns.spatial_neighbors, uns.umap, var.gene_type, varm.pca]
-base: composed.json
-outputs: [scanpy_umap.zarr]
+base: concat_composed.json
+outputs: [concat_umap.zarr]
 [SUCCESS] completed=8 failed=0 cached=0
 ### miswired chain: SCANPY_UMAP -> SCANPY_PCA -> SCANPY_NEIGHBORS
   SCANPY_UMAP on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.

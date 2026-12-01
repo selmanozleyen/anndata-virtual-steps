@@ -18,7 +18,7 @@ import anndata as ad, zarr
 from fields import ATTR, fields_of, open_view
 real_bytes = lambda p: sum(f.stat().st_size for f in __import__("pathlib").Path(p).rglob("*") if f.is_file())
 latest = lambda pat: max((p for p in glob.glob(pat) if not os.path.islink(p)), key=os.path.getmtime)
-concat, composed, umap = (latest(f"nf/work/*/*/{p}") for p in ("concat.json", "composed.json", "outputs/scanpy_umap.zarr"))
+concat, composed, umap = (latest(f"nf/work/*/*/{p}") for p in ("concat.json", "concat_composed.json", "outputs/concat_umap.zarr"))
 print(f"VIRTUAL_CONCAT wrote {os.path.getsize(concat)/1e3:.0f} kB of refs for", ad.read_zarr(__import__("virtual_compose").open_refs(concat)).shape)
 print(f"VIRTUAL_COMPOSE wrote {os.path.getsize(composed)/1e3:.0f} kB of kerchunk refs")
 v = open_view(composed, [umap])

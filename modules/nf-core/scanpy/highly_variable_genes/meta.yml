@@ -1,0 +1,49 @@
+name: scanpy_highly_variable_genes
+description: sc.pp.highly_variable_genes (scanpy >= 1.13), flavor seurat (other flavors write other columns).
+tools:
+  - scanpy:
+      description: Single-Cell Analysis in Python
+      homepage: https://scanpy.readthedocs.io
+      tool_dev_url: https://github.com/scverse/scanpy
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad, or kerchunk refs .json)
+        pattern: "*.{zarr,h5ad,json}"
+    - outputs:
+        type: file
+        description: output stores of earlier steps on this base (`anndata_output` attrs)
+        pattern: "*.zarr"
+  - args:
+      type: map
+      description: the `anndata.params` below, all explicit
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: input meta with `fields` + this step's writes
+      - files:
+          type: file
+          description: "the input base and output stores, plus this step's output store (base obs/var + its `anndata.writes`)"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+anndata:
+  params: [n_top_genes, use, batch]
+  reads:
+    "${use}": {}
+    "${batch}": {}  # e.g. obs.batch; null = no batches
+  writes:                                        # `out` here is only a bool, so the names are fixed
+    var.highly_variable: {}
+    var.means: {}
+    var.dispersions: {}
+    var.dispersions_norm: {}
+    var.highly_variable_nbatches: {when: batch}
+    var.highly_variable_intersection: {when: batch}
+    uns.hvg: {}

@@ -1,0 +1,14 @@
+include { concatFields } from '../../../nf/fields.nf'
+
+// Samples with the same var_names -> one AnnData concatenated along obs, as kerchunk refs (VirtualiZarr#1111 idea:
+// per-inner-chunk refs, re-encoded partial seams, rectilinear chunk grid). Takes bases only (no outputs).
+process VIRTUAL_CONCAT {
+    input:
+    tuple val(metas), path(bases, stageAs: 'in?/*')
+
+    output:
+    tuple val([id: 'concat', fields: concatFields(metas).unique().sort()]), path('concat.json'), val([]), emit: anndata
+
+    script:
+    "virtual_concat.py concat.json ${bases}"
+}
