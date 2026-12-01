@@ -4,5 +4,5 @@ include { declaration } from 'plugin/nf-anndata'
 
 workflow {
     def cases = new groovy.json.JsonSlurper().parseText(file(params.cases).text)
-    file(params.out).text = groovy.json.JsonOutput.toJson(cases.collect { c -> declaration(file("${projectDir}/../modules/nf-core/${c[0]}"), c[1]) })
+    file(params.out).text = groovy.json.JsonOutput.toJson(cases.collect { c -> declaration(file("${projectDir}/../modules/local/${c[0]}"), c[1]) })
 }

@@ -11,7 +11,7 @@ workflow PIPELINE_INITIALISATION {
         exit(0)
     }
     validateParameters()
-    // rows -> [meta, base, outputs]; meta gets fields, shapes, n_obs, n_vars from the base's metadata (no job)
+    // rows -> [meta, base, outputs]; meta gets fields, shapes, n_vars from the base's metadata (no job)
     samples = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
         .map { meta, anndata -> [meta + anndataMeta(anndata), anndata, []] }
 

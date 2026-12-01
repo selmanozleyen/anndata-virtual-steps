@@ -1,0 +1,67 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: scanpy_filter_cells
+description: sc.pp.filter_cells(..., out=True) (scanpy >= 1.13). Writes per-cell numbers and lists the cells to keep; ANNDATA_SELECT drops the rest.
+keywords:
+  - scverse
+  - scanpy
+  - filter
+  - cells
+  - anndata
+tools:
+  - scanpy:
+      description: Single-Cell Analysis in Python
+      homepage: https://scanpy.readthedocs.io
+      tool_dev_url: https://github.com/scverse/scanpy
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad, or kerchunk refs .json)
+        pattern: "*.{zarr,h5ad,json}"
+    - outputs:
+        type: file
+        description: output stores of earlier steps on this base (`anndata_output` attrs)
+        pattern: "*.zarr"
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: input meta with `fields` + this step's writes
+      - base:
+          type: file
+          description: the input base, unchanged
+      - outputs:
+          type: file
+          description: the input outputs + this step's output store
+  selection:
+    - - meta:
+          type: map
+          description: as for anndata
+      - base:
+          type: file
+          description: as for anndata
+      - outputs:
+          type: file
+          description: as for anndata
+      - "*.obs_names.txt":
+          type: file
+          description: the obs names of the cells kept, one per line (ANNDATA_SELECT's input)
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
+anndata:                                 # params come from task.ext.args (a map), all explicit
+  params: [min_genes, min_counts, out]     # field ids are anndata.acc JSON lists
+  reads:
+    - field: [layers, null]                # X
+  writes:
+    - field: ${out}                        # per-cell gene or count numbers, e.g. [obs, n_genes]

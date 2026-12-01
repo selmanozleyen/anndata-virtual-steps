@@ -2,24 +2,20 @@
 
 A field id is anndata.acc's JSON form (A.to_json): ["obsm", "pca"], ["obs", "batch"], ["layers", None] for X, plus
 ["uns", <top-level key>]; tuples here, lists in JSON. Declarations come resolved from the nf-anndata plugin
-(`declaration(moduleDir, args)`): {name, params, field_params, reads: [field], writes: [{field, shape?}]}.
+(`anndataStep` / `declaration`): {name, params, field_params, reads: [field], writes: [{field, shape?}]}.
 """
 import hashlib
 from pathlib import Path
-import anndata as ad, fsspec, pandas as pd, zarr
+import anndata as ad
+import fsspec
+import pandas as pd
+import zarr
 from anndata.acc import A
+from annbatch import write_sharded
 
 ATTR = "anndata_output"
 MAPS = ("obsm", "varm", "obsp", "varp", "layers", "uns")
 X = ("layers", None)
-
-
-def field(f):
-    """A field id -> tuple: [slot, key] with a string key, or [layers, null] for X."""
-    f = tuple(f)
-    if f != X and not (len(f) == 2 and f[0] in ("obs", "var", *MAPS) and isinstance(f[1], str)):
-        raise ValueError(f"{list(f)} is not a whole field: [slot, key], or [layers, null] for X")
-    return f
 
 
 def kwargs(decl):
@@ -36,12 +32,12 @@ def fields_of(adata):
 
 
 def get(adata, f):
-    slot, key = field(f)
+    slot, key = f
     return adata.X if (slot, key) == X else getattr(adata, slot)[key]
 
 
 def put(adata, f, value):
-    slot, key = field(f)
+    slot, key = f
     if (slot, key) == X:
         adata.X = value
     else:
@@ -58,7 +54,7 @@ def base_hash(adata):
 
 def select(adata, fields):
     """New AnnData (lazy or not) holding only `fields`; obs/var names and shape kept."""
-    keep = {field(f) for f in fields}
+    keep = {tuple(f) for f in fields}
     cols = lambda s: [c for c in getattr(adata, s).columns if (s, c) in keep]
     maps = {s: {k: v for k, v in getattr(adata, s).items() if k is not None and (s, k) in keep} for s in MAPS}
     return ad.AnnData(X=adata.X if X in keep else None, obs=adata.obs[cols("obs")],
@@ -91,15 +87,15 @@ def open_view(base, outputs=(), only=None):
             put(a, f, get(o, f))
     if only is None:
         return a
-    if missing := [list(f) for f in only if field(f) not in fields_of(a)]:
+    if missing := [list(f) for f in only if tuple(f) not in fields_of(a)]:
         raise KeyError(f"required fields missing from {base} + {len(outputs)} outputs: {missing}")
     return select(a, only)
 
 
-def _writes(adata, decl):
+def check_writes(adata, decl):
     """The step's declared writes, after checking them against what it did to an AnnData holding only its reads."""
-    reads = {field(f) for f in decl["reads"]}
-    writes = {field(w["field"]): w.get("shape") for w in decl["writes"]}
+    reads = {tuple(f) for f in decl["reads"]}
+    writes = {tuple(w["field"]): w.get("shape") for w in decl["writes"]}
     have = fields_of(adata)
     undeclared = [list(f) for f in sorted(have - reads - set(writes), key=str)]
     missing = [list(f) for f in writes if f not in have]
@@ -107,8 +103,9 @@ def _writes(adata, decl):
         raise ValueError(f"{decl['name']}: undeclared writes {undeclared}, declared but not written {missing}")
     dims = {"n_obs": adata.n_obs, "n_vars": adata.n_vars}
     for f, shape in writes.items():
-        if shape and any(d is not None and dims.get(d, d) != g for d, g in zip(shape, get(adata, f).shape, strict=True)):
-            raise ValueError(f"{decl['name']}: {list(f)} has shape {get(adata, f).shape}, declared {shape}")
+        got = get(adata, f).shape if shape else None
+        if shape and (len(shape) != len(got) or any(d is not None and dims.get(d, d) != g for d, g in zip(shape, got))):
+            raise ValueError(f"{decl['name']}: {list(f)} has shape {got}, declared {shape}")
     return sorted(writes, key=str)
 
 
@@ -118,7 +115,7 @@ def write_output(out, adata, decl):
     mismatch."""
     if Path(out).exists():
         raise FileExistsError(f"{out} exists (an input output store has that name): give this step its own ext.prefix")
-    fields = _writes(adata, decl)
+    fields = check_writes(adata, decl)
     o = ad.AnnData(obs=pd.DataFrame(index=adata.obs_names), var=pd.DataFrame(index=adata.var_names))
     for f in fields:
         put(o, f, get(adata, f))
@@ -138,9 +135,7 @@ def step(decl, base, outputs, out, tool):
     return result
 
 
-def filter_cells(adata, out, **kw):
-    """sc.pp.filter_cells as a step: per-cell numbers to `out`, nothing subset; returns the obs names kept."""
-    import scanpy as sc
-    mask, counts = sc.pp.filter_cells(adata, out=True, **kw)
-    put(adata, A.to_json(out), counts)
-    return list(adata.obs_names[mask])
+def write_base(out, adata):
+    """Write `adata` as a new base: annbatch's sharded layout (chunks and shards along obs only, which concat needs)."""
+    write_sharded(zarr.open_group(out, mode="w"), adata)
+    return out

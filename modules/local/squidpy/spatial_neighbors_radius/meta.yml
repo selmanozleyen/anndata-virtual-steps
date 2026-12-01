@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: squidpy_spatial_neighbors_radius
+description: sq.gr.spatial_neighbors_radius (squidpy >= 1.8.4). Connects cells within `radius`. Keys are plain names, not accessor strings.
+keywords:
+  - scverse
+  - squidpy
+  - spatial
+  - neighbors
+  - radius
+  - anndata
+tools:
+  - squidpy:
+      description: Spatial Single Cell Analysis in Python
+      homepage: https://squidpy.readthedocs.io
+      tool_dev_url: https://github.com/scverse/squidpy
+      licence: ["BSD-3-Clause"]
+input:
+  - - meta:
+        type: map
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad, or kerchunk refs .json)
+        pattern: "*.{zarr,h5ad,json}"
+    - outputs:
+        type: file
+        description: output stores of earlier steps on this base (`anndata_output` attrs)
+        pattern: "*.zarr"
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: input meta with `fields` + this step's writes
+      - files:
+          type: file
+          description: "the input base and output stores, plus this step's output store (obs/var names + its `anndata.writes`)"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
+anndata:                                 # params come from task.ext.args (a map), all explicit
+  params: [spatial_key, library_key, radius, key_added]   # squidpy takes keys, not fields
+  reads:
+    - field: [obsm, "${spatial_key}"]      # e.g. spatial
+    - field: [obs, "${library_key}"]       # e.g. library_id; null = one library
+  writes:
+    - {field: [obsp, "${key_added}_connectivities"], shape: [n_obs, n_obs]}
+    - {field: [obsp, "${key_added}_distances"], shape: [n_obs, n_obs]}
+    - field: [uns, "${key_added}_neighbors"]

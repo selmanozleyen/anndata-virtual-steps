@@ -2,8 +2,13 @@
 
 usage: make_data.py N_OBS N_VARS OUT.zarr [SAMPLE]   (SAMPLE prefixes the cell names and fills obs.sample)
 """
-import sys, zlib
-import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad
+import sys
+import zlib
+import anndata as ad
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
+from anndata_fields import write_base
 
 n_obs, n_vars = (int(a) for a in sys.argv[1:3]) if len(sys.argv) > 2 else (200_000, 2_000)
 out = sys.argv[3] if len(sys.argv) > 3 else "data/input.zarr"
@@ -24,5 +29,5 @@ adata = ad.AnnData(X, obs=obs, var=var, uns={"source": "synthetic"})
 adata.layers["log1p"] = X.log1p()
 adata.obsm["X_umap_old"] = rng.standard_normal((n_obs, 2)).astype(np.float32)
 adata.obsm["spatial"] = rng.uniform(0, 1000, (n_obs, 2))
-adata.write_zarr(out)
+write_base(out, adata)
 print(out, adata)

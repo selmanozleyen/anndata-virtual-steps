@@ -2,8 +2,8 @@
 # Reproduces dev/demo.log: declaration check, then the pipeline the way an nf-core user runs it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-NF=${NF:-~/.local/bin/nextflow}
-run() { echo; echo "\$ ${*/#$NF/nextflow}"; "$@" 2>&1 | grep -v "is available\|^$\|^ -- Check '.nextflow.log'\|^Source block\|^  [a-z_]* = \|^  checkFields\|^  template\|^Tip:\|no process matching config selector"; }
+NF=${NF:-nextflow}
+run() { echo; echo "\$ ${*/#$NF/nextflow}"; "$@" 2>&1 | grep -v "is available\|^$\|^ -- Check '.nextflow.log'\|^Source block\|^  [a-z_]* = \|^Tip:\|no process matching config selector"; }
 
 [ -d data/sampleA.zarr ] || uv run python dev/make_data.py 1300 500 data/sampleA.zarr A
 [ -d data/sampleB.zarr ] || uv run python dev/make_data.py 900 500 data/sampleB.zarr B
