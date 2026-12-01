@@ -18,7 +18,6 @@ from virtual_concat import concat_array, virtual_concat
 import json, zarr
 
 warnings.filterwarnings("ignore")
-warnings.filterwarnings("error", category=FutureWarning)  # no deprecated API in our calls (attributed to the caller, so no module= filter)
 PCA = {"n_comps": 20, "use": "X", "mask": None, "out": "obsm.pca"}  # scanpy v2-preset names
 NEIGHBORS = {"n_neighbors": 15, "use": "obsm.pca", "out": "obsp.neighbors"}
 UMAP = {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}

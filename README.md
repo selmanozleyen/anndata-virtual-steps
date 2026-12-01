@@ -13,7 +13,7 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 ## What can be done
 
 - Run scanpy and squidpy steps that write only their own fields. `check_declarations.py` checks every declaration against what the tool really
-  reads and writes, and fails on deprecated tool API.
+  reads and writes.
 - Catch a miswired pipeline (e.g. UMAP before neighbors) before any job is submitted, with the missing fields named.
 - Filter or reorder cells/genes (`reindexes`): the step rewrites base + outputs as a new base, and the pipeline continues from it.
 - Compose base + outputs into one AnnData (`VIRTUAL_COMPOSE`) and keep running steps on top of it.

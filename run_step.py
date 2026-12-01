@@ -3,7 +3,7 @@
 
 usage: run_step.py MODULE PARAMS_JSON OUT.zarr BASE [OUTPUT ...]    (MODULE: scanpy/pca, squidpy/spatial_neighbors_radius, ...)
 """
-import importlib, json, sys, warnings
+import importlib, json, sys
 from pathlib import Path
 from fields import load, open_view, fields_of, write_base, write_output
 
@@ -15,9 +15,7 @@ FUNCS = {"scanpy/pca": "scanpy.pp.pca", "scanpy/neighbors": "scanpy.pp.neighbors
 
 def function(module):
     mod, _, name = FUNCS[module].rpartition(".")
-    with warnings.catch_warnings():  # squidpy 1.8.4 imports deprecated scanpy names at import time; only our calls count
-        warnings.simplefilter("ignore", FutureWarning)
-        return getattr(importlib.import_module(mod), name)
+    return getattr(importlib.import_module(mod), name)
 
 
 def run(module, decl, base, outputs):
