@@ -2,7 +2,7 @@
 
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
 (sufficient), check new fields == declared writes (+ dtype/shape), check each required read is
-needed (dropping it raises or causes an undeclared write), and shape changes iff `rebases`.
+needed (dropping it raises or causes an undeclared write), and n_obs/n_vars change iff `subsets` says so.
 Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, VIRTUAL_COMPOSE, and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
@@ -64,7 +64,8 @@ def check_case(name, params, src):
     assert new == set(writes), f"{name} {params}: wrote {sorted(new)}, declared {sorted(writes)}"
     for p in writes:
         _check(p, get(a, p), writes[p], a.shape)
-    assert (a.shape != src.shape) == decl["rebases"], f"{name}: shape {src.shape}->{a.shape}, rebases={decl['rebases']}"
+    changed = [ax for ax, n, m in zip(("obs", "var"), src.shape, a.shape) if n != m]
+    assert changed == decl["subsets"], f"{name}: shape {src.shape}->{a.shape}, subsets={decl['subsets']}"
     for r in reads:  # necessary: without it, fail or touch undeclared fields
         try:
             _, new = run(name, decl, src, set(reads) - {r})

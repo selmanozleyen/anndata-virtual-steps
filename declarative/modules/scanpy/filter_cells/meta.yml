@@ -1,7 +1,7 @@
 name: scanpy_filter_cells
 description: sc.pp.filter_cells (scanpy >= 1.13). Drops cells, so the output is a new base, not an output.
 anndata:
-  rebases: true
+  subsets: obs                                   # drops cells: the result is a new base
   params: [min_genes, min_counts, out]
   reads:
     X: {semantics: raw_counts}

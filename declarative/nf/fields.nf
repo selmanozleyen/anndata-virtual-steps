@@ -11,7 +11,7 @@ def declaration(String name, Map args) {    // all declared params must be passe
     def declared = (a.params ?: []) as Set
     if (args.keySet() - declared) error("scanpy/${name}: params ${args.keySet() - declared} not declared under anndata.params")
     if (declared - args.keySet()) error("scanpy/${name}: params must be explicit, missing ${declared - args.keySet()}")
-    return [reads: entries(a.reads, args), writes: entries(a.writes, args), rebases: a.rebases ?: false]
+    return [reads: entries(a.reads, args), writes: entries(a.writes, args), subsets: a.subsets ?: []]
 }
 
 def entries(Map m, Map p) {             // resolved path -> spec; dropped if `when` param or a referenced param is null
