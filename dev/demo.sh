@@ -7,15 +7,17 @@ run() { echo; echo "\$ ${*/#$NF/nextflow}"; "$@" 2>&1 | grep -v "is available\|^
 
 [ -d data/sampleA.zarr ] || uv run python dev/make_data.py 1300 500 data/sampleA.zarr A
 [ -d data/sampleB.zarr ] || uv run python dev/make_data.py 900 500 data/sampleB.zarr B
+[ -d data/sampleC.zarr ] || uv run python dev/make_data.py 900 400 data/sampleC.zarr C   # 400 genes: not aligned with A
 
 echo "### 1. declarations vs the real scanpy/squidpy"
 uv run python dev/check_declarations.py | grep -v "^   \|INFO"
 
-echo; echo "### 2. the pipeline CLI (nf-schema: --help, parameter and samplesheet validation)"
+echo; echo "### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)"
 run $NF run . --help
 run $NF run . --input assets/samplesheet.csv -ansi-log false                      # no --outdir: validation error
 run $NF run . --input assets/samplesheet.csv --outdir results -ansi-log false     # the good chain
 run $NF run . --input assets/samplesheet.csv --outdir results --miswired -ansi-log false   # UMAP first: fails before submission
+run $NF run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails before submission
 
 echo; echo "### 3. what was published"
 run find results -maxdepth 2 -not -path "*/pipeline_info*"

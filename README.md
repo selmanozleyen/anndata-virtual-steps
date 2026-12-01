@@ -41,8 +41,11 @@ A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/sca
    scanpy's v2 preset: `obsm.pca`, `obsm.umap`, `obsp.neighbors`.
 3. **A module's output is an output store**: base obs/var plus only its declared writes, with root attr
    `anndata_output = {fields, base (hash of obs/var names), params}`.
-4. **Channels carry `[meta, base, outputs]` with `meta.fields`.** A module checks that `meta.fields` contains its reads before submission and
-   emits `meta.fields + writes`. Index-changing modules (`reindexes`) emit `[meta, new_base, []]`.
+4. **Channels carry `[meta, base, outputs]`; `meta` has `fields`, `shapes`, `n_obs`, `n_vars`** (from the base's zarr metadata at pipeline
+   start, then each step's declared writes). A module checks its reads against `meta.fields` before submission and emits `meta + writes`;
+   concat also checks `n_vars` and the shapes of what it concatenates. Index-changing modules (`reindexes`) emit `[meta, new_base, []]`.
+   These checks are a Nextflow plugin ([`plugins/nf-anndata`](plugins/nf-anndata/src/main/groovy/selmanozleyen/plugin/AnndataExtension.groovy)),
+   like nf-schema, so modules only `include { checkFields } from 'plugin/nf-anndata'`.
 5. **Shared steps** `ANNDATA_VIRTUALCONCAT`, `ANNDATA_VIRTUALCOMPOSE` and `ANNDATA_MATERIALIZE` as nf-core modules (`anndata/...`). Their references point into the base and `work/`, so they are valid
    only while those files exist; `ANNDATA_MATERIALIZE` writes the one full copy that gets published.
 
@@ -54,13 +57,21 @@ A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/sca
 - Anndata fixes for "lazy reader trips on zarr's rectilinear chunk refusal" ([`upstream/anndata-rectilinear-branch.md`](upstream/anndata-rectilinear-branch.md)).
 - https://github.com/zarr-developers/VirtualiZarr/issues/1111 copy last chunk concat idea.
 
+## Open questions
+
+- **var_names identity before submission.** Concat checks `n_vars` and shapes from metadata; equal counts with different genes or order are only
+  caught when the concat task starts (the names are data). Carrying a hash of `var_names` in `meta`, computed once per base at start, would move
+  that earlier at the cost of reading each var index once.
+
 ## Run it
 
 ```bash
 uv sync                                                                 # needs ../VirtualiZarr (branch anndata) and ../anndata-rectilinear
+make -C plugins/nf-anndata install                                      # the nf-anndata plugin into ~/.nextflow/plugins (JDK 17+)
 nextflow run . --help
 nextflow run . --input assets/samplesheet.csv --outdir results             # the good chain
 nextflow run . --input assets/samplesheet.csv --outdir results --miswired  # UMAP first: fails before submitting anything
+nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad # 500 vs 400 genes: concat fails before submission
 dev/demo.sh                                                             # all of the above + the declaration check -> dev/demo.log
 ```
 
@@ -72,12 +83,13 @@ stay in `work/`.
 
 ```
 main.nf, nextflow.config, nextflow_schema.json   entry, params, CLI/--help (nf-schema)
+plugins/nf-anndata/                              Nextflow plugin: declaration, checkFields, withWrites, zarrMeta, checkConcat, concatMeta
 assets/                                          samplesheet + its schema
 conf/modules.config                              ext.prefix, publishDir per process
 workflows/anndata_steps.nf                       the chain
 modules/nf-core/<tool>/<name>/                   main.nf, meta.yml (+ anndata:), environment.yml, templates/<name>.py
 modules/nf-core/anndata/{virtualconcat,virtualcompose,materialize}/   main.nf, meta.yml, environment.yml
-subworkflows/local/utils_anndata/                the Groovy field checks (in nf-core: a plugin, like nf-schema)
+subworkflows/local/utils_nfcore_anndatasteps_pipeline/   PIPELINE_INITIALISATION: --help, validation, samplesheet, base metadata
 bin/                                             fields.py (helper the templates import), virtual_compose.py, virtual_concat.py
 dev/                                             make_data.py, check_declarations.py, demo.sh
 ```

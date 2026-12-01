@@ -1,4 +1,4 @@
-include { declaration; checkFields; withWrites } from '../../../../subworkflows/local/utils_anndata'   // in nf-core: a plugin, like nf-schema
+include { declaration; checkFields; withWrites } from 'plugin/nf-anndata'
 
 process SQUIDPY_SPATIAL_NEIGHBORS_RADIUS {
     tag "${meta.id}"

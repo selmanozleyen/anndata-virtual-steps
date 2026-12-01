@@ -4,3 +4,4 @@ results/
 work/
 .nextflow*
 __pycache__/
+results_bad/
