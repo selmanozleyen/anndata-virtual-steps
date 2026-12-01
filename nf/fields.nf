@@ -6,7 +6,7 @@ def resolve(String s, Map p) {          // ${p} (null if p is null), ${p#*.} (th
     return s.replaceAll(tmpl) { _all, name, strip -> strip ? p[name].toString().tokenize('.').drop(1).join('.') : p[name].toString() }
 }
 
-def declaration(String module, Map args) {    // module: scanpy/pca, squidpy/spatial_neighbors_knn, ...; all declared params explicit
+def declaration(String module, Map args) {    // module: scanpy/pca, squidpy/spatial_neighbors_radius, ...; all declared params explicit
     def a = new org.yaml.snakeyaml.Yaml().load(file("${projectDir}/../modules/${module}/meta.yml").text).anndata
     def declared = (a.params ?: []) as Set
     if (args.keySet() - declared) error("${module}: params ${args.keySet() - declared} not declared under anndata.params")

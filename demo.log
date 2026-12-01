@@ -31,13 +31,13 @@ ok scanpy/filter_cells            {'min_genes': None, 'min_counts': 150, 'out': 
    reads  ['X']
    writes ['obs.n_counts']
 [34mINFO    [0m Creating graph using `[3;35mNone[0m` transform and `[1;36m1[0m` libraries.               
-ok squidpy/spatial_neighbors_knn  {'spatial_key': 'spatial', 'library_key': None, 'n_neighs': 6, 'key_added': 'spatial'}
+ok squidpy/spatial_neighbors_radius {'spatial_key': 'spatial', 'library_key': None, 'radius': 10.0, 'key_added': 'spatial'}
    reads  ['obsm.spatial']
    writes ['obsp.spatial_connectivities', 'obsp.spatial_distances', 'uns.spatial_neighbors']
 [34mINFO    [0m Creating graph using `[3;35mNone[0m` transform and `[1;36m2[0m` libraries.               
-ok squidpy/spatial_neighbors_knn  {'spatial_key': 'xy', 'library_key': 'batch', 'n_neighs': 6, 'key_added': 'knn'}
+ok squidpy/spatial_neighbors_radius {'spatial_key': 'xy', 'library_key': 'batch', 'radius': 20.0, 'key_added': 'rad'}
    reads  ['obs.batch', 'obsm.xy']
-   writes ['obsp.knn_connectivities', 'obsp.knn_distances', 'uns.knn_neighbors']
+   writes ['obsp.rad_connectivities', 'obsp.rad_distances', 'uns.rad_neighbors']
 errors:
    KeyError: "required fields missing from $TMP/base.zarr + 0 outputs: ['obsp.neighbors', 'obsm.pca']"
    ValueError: output $TMP/pca.zarr was written for base 53d01213ae0492e0, this base is bcbe20e505bec61e ($TMP/other.zarr)
@@ -49,15 +49,15 @@ errors:
    ValueError: scanpy_pca keeps the obs/var index: use step(), it writes an output
    ValueError: output $TMP/pca.zarr was written for base 53d01213ae0492e0, this base is 78d9a47a4cd8a35b ($TMP/filtered.zarr)
 all declarations match the tools
-### good chain: SCANPY_FILTER_CELLS (new base) -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+### good chain: SCANPY_FILTER_CELLS (new base) -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_RADIUS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/nf/work
-[PROCESS 1c/3a1b56] SCANPY_FILTER_CELLS (scanpy/filter_cells small)
-[PROCESS 96/1d8052] SCANPY_PCA (scanpy/pca small)
-[PROCESS cc/caf10e] SCANPY_NEIGHBORS (scanpy/neighbors small)
-[PROCESS d3/6b6eaf] SQUIDPY_SPATIAL_NEIGHBORS_KNN (squidpy/spatial_neighbors_knn small)
-[PROCESS 69/685c1d] VIRTUAL_COMPOSE (small)
-[PROCESS 97/0020cd] SCANPY_UMAP (scanpy/umap small)
+[PROCESS aa/591d9e] SCANPY_FILTER_CELLS (scanpy/filter_cells small)
+[PROCESS cf/cfffdd] SCANPY_PCA (scanpy/pca small)
+[PROCESS c8/3b8ec8] SCANPY_NEIGHBORS (scanpy/neighbors small)
+[PROCESS 28/302e35] SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (squidpy/spatial_neighbors_radius small)
+[PROCESS c8/66498b] VIRTUAL_COMPOSE (small)
+[PROCESS 4d/2e8009] SCANPY_UMAP (scanpy/umap small)
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.n_genes, obsm.X_umap_old, obsm.pca, obsm.spatial, obsm.umap, obsp.neighbors, obsp.neighbors_distances, obsp.spatial_connectivities, obsp.spatial_distances, uns.neighbors, uns.pca, uns.source, uns.spatial_neighbors, uns.umap, var.gene_type, varm.pca]
 base: small.json
 outputs: [scanpy_umap.zarr]

@@ -15,7 +15,7 @@ dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream ye
 
 | file | what |
 |---|---|
-| `modules/<tool>/<name>/meta.yml` | the `anndata:` declaration per module: `scanpy/{pca,neighbors,umap,highly_variable_genes,filter_cells}`, `squidpy/spatial_neighbors_knn` |
+| `modules/<tool>/<name>/meta.yml` | the `anndata:` declaration per module: `scanpy/{pca,neighbors,umap,highly_variable_genes,filter_cells}`, `squidpy/spatial_neighbors_radius` |
 | `fields.py` | `load` (declaration + params), `open_view`, `write_output`, `fields_of`, `select`, `base_hash`, `split` |
 | `run_step.py` | `step(module, params, base, outputs, out)` = `open_view(only=reads)` → the tool's function → `write_output`; `reindex(...)` writes a new base instead. Adding a tool = a `meta.yml` + one `FUNCS` entry. |
 | `virtual_compose.py` | `VIRTUAL_COMPOSE`: base + outputs → one kerchunk reference file; `open_refs(out)` opens it |
@@ -27,7 +27,7 @@ dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream ye
 uv sync                                                       # needs ../VirtualiZarr on branch `anndata`
 uv run python make_data.py 2000 500 data/small.zarr
 uv run python check_declarations.py
-cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_FILTER_CELLS -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_KNN -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_FILTER_CELLS -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_RADIUS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 ~/.local/bin/nextflow run main.nf --chain miswired            # SCANPY_UMAP first: fails, nothing submitted
 ```
 
@@ -143,7 +143,7 @@ part of `demo.log` are the result. Facts not visible there:
 - scanpy: umap with explicit `use`/`rep` reads no `uns`. dtypes are not declared: they come from the tools (pca's own `dtype` default, the
   input matrix for loadings) and nothing downstream reads them.
 - squidpy 1.8.4: `gr.spatial_neighbors` is deprecated (removed in 1.9) for `spatial_neighbors_knn` / `_radius` / `_delaunay` / `_grid`, which the
-  `FutureWarning` check caught. `spatial_neighbors_knn` writes `obsp.<key_added>_connectivities` (float32), `obsp.<key_added>_distances` (float64)
+  `FutureWarning` check caught; we use `spatial_neighbors_radius`. It writes `obsp.<key_added>_connectivities` (float32), `obsp.<key_added>_distances` (float64)
   and `uns.<key_added>_neighbors`, and reads `obs.<library_key>` when set. Importing squidpy itself raises a scanpy `FutureWarning`
   (`from scanpy import read_10x_h5`), so `run_step.function` imports tools with that silenced; only our calls are checked.
 

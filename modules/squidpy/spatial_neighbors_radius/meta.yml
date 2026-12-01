@@ -1,7 +1,7 @@
-name: squidpy_spatial_neighbors_knn
-description: sq.gr.spatial_neighbors_knn (squidpy >= 1.8.4; plain spatial_neighbors is deprecated). Keys are plain names, not accessor strings.
+name: squidpy_spatial_neighbors_radius
+description: sq.gr.spatial_neighbors_radius (squidpy >= 1.8.4). Connects cells within `radius`. Keys are plain names, not accessor strings.
 anndata:
-  params: [spatial_key, library_key, n_neighs, key_added]
+  params: [spatial_key, library_key, radius, key_added]
   reads:
     "obsm.${spatial_key}": {}  # e.g. spatial
     "obs.${library_key}": {}  # e.g. library_id; null = one library

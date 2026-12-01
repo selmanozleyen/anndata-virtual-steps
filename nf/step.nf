@@ -1,6 +1,6 @@
 include { declaration; checkFields; withWrites } from './fields.nf'
 
-// STEP: one process for every declared module that keeps the obs/var index (scanpy/pca, squidpy/spatial_neighbors_knn, ...), used under nf-core-style aliases;
+// STEP: one process for every declared module that keeps the obs/var index (scanpy/pca, squidpy/spatial_neighbors_radius, ...), used under nf-core-style aliases;
 // an nf-core module would be one of these per tool. Each step writes outputs/<alias>.zarr: base annotations + only its declared fields.
 process STEP {
     tag "${module} ${meta.id}"

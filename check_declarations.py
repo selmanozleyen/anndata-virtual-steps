@@ -31,8 +31,8 @@ CASES = [
     ("scanpy/highly_variable_genes", {"n_top_genes": 50, "use": "X", "batch": "obs.batch"}),
     ("scanpy/filter_cells", {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}),
     ("scanpy/filter_cells", {"min_genes": None, "min_counts": 150, "out": "obs.n_counts"}),
-    ("squidpy/spatial_neighbors_knn", {"spatial_key": "spatial", "library_key": None, "n_neighs": 6, "key_added": "spatial"}),
-    ("squidpy/spatial_neighbors_knn", {"spatial_key": "xy", "library_key": "batch", "n_neighs": 6, "key_added": "knn"}),
+    ("squidpy/spatial_neighbors_radius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": "spatial"}),
+    ("squidpy/spatial_neighbors_radius", {"spatial_key": "xy", "library_key": "batch", "radius": 20.0, "key_added": "rad"}),
 ]
 
 

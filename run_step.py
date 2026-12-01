@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """One declared pipeline step: base + earlier outputs -> its own output store, or a new base if it `reindexes`.
 
-usage: run_step.py MODULE PARAMS_JSON OUT.zarr BASE [OUTPUT ...]    (MODULE: scanpy/pca, squidpy/spatial_neighbors_knn, ...)
+usage: run_step.py MODULE PARAMS_JSON OUT.zarr BASE [OUTPUT ...]    (MODULE: scanpy/pca, squidpy/spatial_neighbors_radius, ...)
 """
 import importlib, json, sys, warnings
 from pathlib import Path
@@ -10,7 +10,7 @@ from fields import load, open_view, fields_of, write_base, write_output
 MODULES = Path(__file__).resolve().parent / "modules"
 FUNCS = {"scanpy/pca": "scanpy.pp.pca", "scanpy/neighbors": "scanpy.pp.neighbors", "scanpy/umap": "scanpy.tl.umap",
          "scanpy/highly_variable_genes": "scanpy.pp.highly_variable_genes", "scanpy/filter_cells": "scanpy.pp.filter_cells",
-         "squidpy/spatial_neighbors_knn": "squidpy.gr.spatial_neighbors_knn"}
+         "squidpy/spatial_neighbors_radius": "squidpy.gr.spatial_neighbors_radius"}
 
 
 def function(module):
