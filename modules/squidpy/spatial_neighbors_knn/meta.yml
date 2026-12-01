@@ -1,0 +1,11 @@
+name: squidpy_spatial_neighbors_knn
+description: sq.gr.spatial_neighbors_knn (squidpy >= 1.8.4; plain spatial_neighbors is deprecated). Keys are plain names, not accessor strings.
+anndata:
+  params: [spatial_key, library_key, n_neighs, key_added]
+  reads:
+    "obsm.${spatial_key}": {}  # e.g. spatial
+    "obs.${library_key}": {}  # e.g. library_id; null = one library
+  writes:
+    "obsp.${key_added}_connectivities": {dtype: float32, shape: [n_obs, n_obs]}
+    "obsp.${key_added}_distances": {dtype: float64, shape: [n_obs, n_obs]}
+    "uns.${key_added}_neighbors": {}

@@ -6,11 +6,11 @@ def resolve(String s, Map p) {          // ${p} (null if p is null), ${p#*.} (th
     return s.replaceAll(tmpl) { _all, name, strip -> strip ? p[name].toString().tokenize('.').drop(1).join('.') : p[name].toString() }
 }
 
-def declaration(String name, Map args) {    // all declared params must be passed explicitly
-    def a = new org.yaml.snakeyaml.Yaml().load(file("${projectDir}/../modules/scanpy/${name}/meta.yml").text).anndata
+def declaration(String module, Map args) {    // module: scanpy/pca, squidpy/spatial_neighbors_knn, ...; all declared params explicit
+    def a = new org.yaml.snakeyaml.Yaml().load(file("${projectDir}/../modules/${module}/meta.yml").text).anndata
     def declared = (a.params ?: []) as Set
-    if (args.keySet() - declared) error("scanpy/${name}: params ${args.keySet() - declared} not declared under anndata.params")
-    if (declared - args.keySet()) error("scanpy/${name}: params must be explicit, missing ${declared - args.keySet()}")
+    if (args.keySet() - declared) error("${module}: params ${args.keySet() - declared} not declared under anndata.params")
+    if (declared - args.keySet()) error("${module}: params must be explicit, missing ${declared - args.keySet()}")
     return [reads: entries(a.reads, args), writes: entries(a.writes, args), reindexes: a.reindexes ?: []]
 }
 
@@ -27,8 +27,8 @@ def checkFields(Map meta, String process, Map d) {
     if (clash) error("${process} on '${meta.id}' would overwrite ${clash}")
 }
 
-def withWrites(Map meta, String name, Map args) {
-    meta + [fields: (meta.fields + declaration(name, args).writes.keySet()).unique().sort()]
+def withWrites(Map meta, String module, Map args) {
+    meta + [fields: (meta.fields + declaration(module, args).writes.keySet()).unique().sort()]
 }
 
 def zarrFields(base) {                  // field list of a zarr AnnData from its consolidated root zarr.json

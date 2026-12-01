@@ -1,4 +1,4 @@
-include { SCANPY as SCANPY_PCA; SCANPY as SCANPY_NEIGHBORS; SCANPY as SCANPY_UMAP } from './scanpy.nf'
+include { STEP as SCANPY_PCA; STEP as SCANPY_NEIGHBORS; STEP as SCANPY_UMAP; STEP as SQUIDPY_SPATIAL_NEIGHBORS_KNN } from './step.nf'
 include { zarrFields } from './fields.nf'
 
 // One AnnData as a kerchunk reference file (VirtualiZarr) into base + outputs, nothing copied. It is the base for later steps.
@@ -14,9 +14,11 @@ workflow {
     pca = [n_comps: 30, use: 'layers.log1p', mask: null, out: 'obsm.pca']   // scanpy v2-preset names
     neighbors = [n_neighbors: 15, use: 'obsm.pca', out: 'obsp.neighbors']
     umap = [use: 'obsp.neighbors', rep: 'obsm.pca', out: 'obsm.umap']
+    spatial = [spatial_key: 'spatial', library_key: 'batch', n_neighs: 6, key_added: 'spatial']
     if (params.chain == 'good')   // compose after NEIGHBORS, then UMAP on top of the composed store
-        out = SCANPY_UMAP(VIRTUAL_COMPOSE(SCANPY_NEIGHBORS(SCANPY_PCA(base, 'pca', pca), 'neighbors', neighbors)), 'umap', umap)
+        out = SCANPY_UMAP(VIRTUAL_COMPOSE(SQUIDPY_SPATIAL_NEIGHBORS_KNN(SCANPY_NEIGHBORS(SCANPY_PCA(base, 'scanpy/pca', pca),
+            'scanpy/neighbors', neighbors), 'squidpy/spatial_neighbors_knn', spatial)), 'scanpy/umap', umap)
     else
-        out = SCANPY_NEIGHBORS(SCANPY_PCA(SCANPY_UMAP(base, 'umap', umap), 'pca', pca), 'neighbors', neighbors)
+        out = SCANPY_NEIGHBORS(SCANPY_PCA(SCANPY_UMAP(base, 'scanpy/umap', umap), 'scanpy/pca', pca), 'scanpy/neighbors', neighbors)
     out.view { meta, b, outputs -> "fields: ${meta.fields}\nbase: ${b.name}\noutputs: ${outputs*.name}" }
 }

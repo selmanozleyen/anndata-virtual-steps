@@ -10,6 +10,7 @@ dependencies = [
     "pyyaml>=6.0.4",
     "scanpy>=1.13.0",
     "scipy>=1.18.1",
+    "squidpy>=1.8.4",
     "virtualizarr>=2.8.0",
     "zarr>=3.4.2",
 ]

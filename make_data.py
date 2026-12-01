@@ -18,5 +18,6 @@ var = pd.DataFrame({"gene_type": pd.Categorical(rng.choice(["coding", "lnc"], n_
 adata = ad.AnnData(X, obs=obs, var=var, uns={"source": "synthetic"})
 adata.layers["log1p"] = X.log1p()
 adata.obsm["X_umap_old"] = rng.standard_normal((n_obs, 2)).astype(np.float32)
+adata.obsm["spatial"] = rng.uniform(0, 1000, (n_obs, 2))
 adata.write_zarr(out)
 print(out, adata)
