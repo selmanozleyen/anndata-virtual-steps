@@ -1,5 +1,7 @@
 # anndata-virtual-steps
 
+Warning: Vibecoded slop, this exists only to ilustrate the vision
+
 A Nextflow pipeline for single-cell and spatial data that **never copies your AnnData between steps**.
 
 Each step reads only the fields it needs and writes only the fields it creates. Samples are concatenated and results combined
