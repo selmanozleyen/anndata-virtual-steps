@@ -3,31 +3,30 @@
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
 (sufficient), check new fields == declared writes (+ dtype/shape), check each required read is
 needed (dropping it raises or causes an undeclared write), and shape changes iff `rebases`.
-Then round-trip PCA -> NEIGHBORS -> UMAP through delta stores with the helper.
+Then PCA -> NEIGHBORS as output stores, VIRTUAL_COMPOSE, and UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
 import tempfile, warnings
 from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
-from fields import load, select, fields_of, get, write_delta, open_view, base_hash, _check
+from fields import load, select, fields_of, get, write_output, open_view, base_hash, read_lazy, _check
 from run_scanpy import call
-from virtual_compose import virtual_compose, read  # read = icechunk_overlay.read
-from overlay import real_bytes
+from virtual_compose import virtual_compose
 
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("error", category=FutureWarning)  # no deprecated scanpy API (attributed to the caller, so no module= filter)
 MOD = Path(__file__).parent / "modules/scanpy"
-PCA = {"n_comps": 20, "use": "X", "mask": None, "out": "obsm.X_pca"}
-NEIGHBORS = {"n_neighbors": 15, "use": "obsm.X_pca", "out": "obsp.neighbors"}
-UMAP = {"use": "obsp.neighbors", "rep": "obsm.X_pca", "out": "obsm.X_umap"}
+PCA = {"n_comps": 20, "use": "X", "mask": None, "out": "obsm.pca"}  # scanpy v2-preset names
+NEIGHBORS = {"n_neighbors": 15, "use": "obsm.pca", "out": "obsp.neighbors"}
+UMAP = {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}
 CASES = [
     ("pca", PCA),
-    ("pca", {"n_comps": 10, "use": "layers.counts", "mask": "var.highly_variable", "out": "obsm.pca"}),
+    ("pca", {"n_comps": 10, "use": "layers.counts", "mask": "var.highly_variable", "out": "obsm.pca_counts"}),
     ("neighbors", NEIGHBORS),
-    ("neighbors", {"n_neighbors": 10, "use": "obsm.X_pca", "out": "obsp.nn"}),
+    ("neighbors", {"n_neighbors": 10, "use": "obsm.pca", "out": "obsp.nn"}),
     ("umap", UMAP),
-    ("umap", {"use": "obsp.nn", "rep": "obsm.X_pca", "out": "obsm.um"}),
+    ("umap", {"use": "obsp.nn", "rep": "obsm.pca", "out": "obsm.um"}),
     ("highly_variable_genes", {"n_top_genes": 50, "use": "X", "batch": None}),
     ("highly_variable_genes", {"n_top_genes": 50, "use": "X", "batch": "obs.batch"}),
     ("filter_cells", {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}),
@@ -47,7 +46,7 @@ def full():
     sc.pp.highly_variable_genes(a, n_top_genes=50, use="X")
     sc.pp.pca(a, **PCA)
     sc.pp.neighbors(a, **NEIGHBORS)
-    sc.pp.neighbors(a, n_neighbors=10, use="obsm.X_pca", out="obsp.nn")
+    sc.pp.neighbors(a, n_neighbors=10, use="obsm.pca", out="obsp.nn")
     return a
 
 
@@ -75,34 +74,40 @@ def check_case(name, params, src):
     print(f"ok {name:22} {params}\n   reads  {sorted(reads)}\n   writes {sorted(writes)}")
 
 
+def step(name, params, base, outputs, out):
+    decl = load(MOD / name / "meta.yml", params)
+    a = open_view(base, outputs, only=decl["reads"]).to_memory()
+    before = fields_of(a); call(name, a, decl)
+    return write_output(out, a, decl, before, f"scanpy.{name}", base)
+
+
 def check_roundtrip(src, tmp):
     base = f"{tmp}/base.zarr"
     select(src, ["X", "obs.batch", "layers.counts"]).write_zarr(base)
-    deltas = []
-    for name, params in [("pca", PCA), ("neighbors", NEIGHBORS), ("umap", UMAP)]:
-        decl = load(MOD / name / "meta.yml", params)
-        a = open_view(base, deltas, only=decl["reads"]).to_memory()
-        before = fields_of(a); call(name, a, decl)
-        deltas.append(write_delta(f"{tmp}/{name}.zarr", a, decl, before, by=f"scanpy.{name}"))
-    v = open_view(base, deltas)
-    assert {"obsm.X_pca", "obsm.X_umap", "obsp.neighbors", "uns.neighbors", "obs.batch"} <= fields_of(v)
-    np.testing.assert_allclose(v.obsm["X_pca"].compute(), src.obsm["X_pca"], rtol=1e-4, atol=1e-4)
+    outs = [step("pca", PCA, base, [], f"{tmp}/pca.zarr")]
+    outs.append(step("neighbors", NEIGHBORS, base, outs, f"{tmp}/neighbors.zarr"))
+    alone = ad.read_zarr(outs[0])  # self-sufficient: base annotations + only what PCA wrote
+    assert fields_of(alone) == {"obs.batch", "obsm.pca", "varm.pca", "uns.pca"} and alone.shape == src.shape, fields_of(alone)
+    np.testing.assert_allclose(alone.obsm["pca"], src.obsm["pca"], rtol=1e-4, atol=1e-4)
+    v = open_view(base, outs)
     assert abs(v.obsp["neighbors"].compute() - src.obsp["neighbors"]).max() < 1e-5
-    vc = f"{tmp}/composed.icechunk"  # VIRTUAL_COMPOSE: same AnnData, chunks are refs into base + deltas
-    virtual_compose(vc, base, deltas)
-    c = ad.experimental.read_lazy(read(vc))
+    vc = f"{tmp}/composed.json"  # VIRTUAL_COMPOSE: one AnnData as kerchunk refs into base + outputs
+    virtual_compose(vc, base, outs)
+    c = read_lazy(vc)
     assert fields_of(c) == fields_of(v) and base_hash(c) == base_hash(v), sorted(fields_of(c) ^ fields_of(v))
-    np.testing.assert_array_equal(c.obsm["X_umap"].compute(), v.obsm["X_umap"].compute())
-    assert real_bytes(vc) < 50_000, real_bytes(vc)
-    m = v[:50].to_memory()
-    assert m.obsm["X_umap"].shape == (50, 2) and m.uns["X_pca"]["variance"].shape == (20,)
+    assert Path(vc).stat().st_size < 100_000, Path(vc).stat().st_size  # references only
+    assert c.uns["pca"]["params"] == v.uns["pca"]["params"] and c.uns["neighbors"]["params"] == v.uns["neighbors"]["params"]
+    u = step("umap", UMAP, vc, [], f"{tmp}/umap.zarr")  # UMAP on top of the composed store
+    m = open_view(vc, [u])[:50].to_memory()
+    assert m.obsm["umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,) and "obsp.neighbors" in fields_of(m)
+    assert fields_of(ad.read_zarr(u)) == {"obs.batch", "obsm.umap", "uns.umap"}
     errs = []
     for f in [lambda: open_view(base, [], only=load(MOD / "umap/meta.yml", UMAP)["reads"]),     # missing fields
-              lambda: open_view(f"{tmp}/other.zarr", deltas),                                     # other base
-              lambda: write_delta(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), "x"),
+              lambda: open_view(f"{tmp}/other.zarr", outs),                                       # other base
+              lambda: write_output(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), "x", base),
               lambda: load(MOD / "pca/meta.yml", {**PCA, "key_added": "pc"}),                     # undeclared param
               lambda: load(MOD / "pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None}),     # implicit `out`
-              lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.X_pca.0"})]:               # not a whole field
+              lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.pca.0"})]:               # not a whole field
         try:
             f(); errs.append(None)
         except Exception as e:

@@ -1,52 +1,48 @@
-"""Declared AnnData fields for pipeline steps on top of the delta convention.
+"""Declared AnnData fields for pipeline steps, and steps that write only their outputs.
 
-Field path = anndata's own accessor string (`anndata.acc.A.resolve`, anndata >= 0.13): `X`, `layers.k`,
-`obs.col`, `var.col`, `obsm.k`, `varm.k`, `obsp.k`, `varp.k`. obs/var/layers split on the first dot
-(`obs.qc.pct_mt` is column "qc.pct_mt"); in obsm/varm a second dot means a column (`obsm.k.0`), which is a
-slice, not a field. Plus `uns.<key>`: anndata 0.13.4 has no uns accessor; scverse/anndata#2750 (merged, unreleased)
-resolves `uns.a.b` as nested `uns["a"]["b"]`, so we accept only top-level `uns.<key>` (no dots in the key).
-These are the strings scanpy >= 1.13 accepts for `use=` / `out=`.
+A step reads a **base** AnnData plus earlier steps' **outputs** and writes its own output: a self-sufficient zarr
+AnnData with the base's annotations (obs/var, so names and shape) and only the fields the step wrote, e.g.
+obsm.pca + varm.pca + uns.pca. Root attr `anndata_output` lists those fields and the base they belong to.
+
+Field = anndata accessor string, parsed by anndata-ooc's `to_path` (`A.resolve`; "/" spelling works too): `X`,
+`layers.k`, `obs.col`, `var.col`, `obsm.k`, `varm.k`, `obsp.k`, `varp.k`; obs/var/layers split on the first dot, in
+obsm/varm a second dot is a column (a slice, rejected). Plus `uns.<key>`: anndata 0.13.4 has no uns accessor and
+scverse/anndata#2750 (merged, unreleased) reads `uns.a.b` as nested `uns["a"]["b"]`, so only top-level keys.
 
 Every param in a declaration is required (no defaults); null is allowed and means "none".
-Templates: `${p}` (value; the entry is dropped if p is null), `${p#*.}` (value without its slot: "obsm.pca" -> "pca").
+Templates: `${p}` (value; the entry is dropped if p is null), `${p#*.}` (the key of a field-valued p: "obsm.pca" -> "pca").
 Entry option `when: p` keeps the entry only if p is not null.
 """
 import hashlib, json, re
+from pathlib import Path
 import anndata as ad, numpy as np, yaml, zarr
-from anndata.acc import A, AdRef, GraphAcc, LayerAcc, MetaAcc, MultiAcc
+from anndata_ooc import to_path
 
+ATTR = "anndata_output"
 _T = re.compile(r"\$\{(\w+)(#\*\.)?\}")
 
 
 def split(path):
-    """Field path -> (slot, key), parsed by anndata's accessor grammar."""
-    if path.startswith("uns.") and len(path) > 4:  # drop once anndata's A.resolve knows uns (anndata#2750)
-        if "." in path[4:]:
+    """Field -> (slot, key); ("X", None) for X."""
+    if re.match(r"uns[./].", path):  # drop once anndata's A.resolve knows uns (anndata#2750)
+        if re.search(r"[./]", path[4:]):
             raise ValueError(f"{path!r}: nested uns paths (uns.a.b = uns['a']['b'] in anndata#2750) are not fields; use uns.<top-level key>")
         return "uns", path[4:]
-    try:
-        acc = A.resolve(path)
-    except ValueError as e:
-        raise ValueError(f"bad field path {path!r}: {e}") from None
-    match acc:
-        case LayerAcc(k=None):
-            return "X", None
-        case LayerAcc(k=k):
-            return "layers", k
-        case MultiAcc(dim=d, k=k):
-            return f"{d}m", k
-        case GraphAcc(dim=d, k=k):
-            return f"{d}p", k
-        case AdRef(acc=MetaAcc(dim=d), idx=str(col)):
-            return d, col
-    raise ValueError(f"field path {path!r} is a slice ({acc!r}), not a whole field")
+    slot, _, key = to_path(path).partition("/")
+    return slot, key or None
+
+
+def name(path):
+    """Canonical dotted spelling ("obsm/pca" -> "obsm.pca")."""
+    slot, key = split(path)
+    return slot if key is None else f"{slot}.{key}"
 
 
 def _sub(s, p):
     """Expand templates in s; None if a referenced param is null."""
     if any(p[m[1]] is None for m in _T.finditer(s)):
         return None
-    return _T.sub(lambda m: str(p[m[1]]).partition(".")[2] if m[2] else str(p[m[1]]), s)
+    return _T.sub(lambda m: split(p[m[1]])[1] if m[2] else str(p[m[1]]), s)
 
 
 def _resolve(entries, p):
@@ -55,7 +51,7 @@ def _resolve(entries, p):
         spec = dict(spec or {})
         if spec.get("when") and p[spec.pop("when")] is None or (k := _sub(k, p)) is None:
             continue
-        split(k)
+        k = name(k)
         if "shape" in spec:
             spec["shape"] = [int(_sub(d, p)) if isinstance(d, str) and "$" in d else d for d in spec["shape"]]
         out[k] = spec
@@ -104,35 +100,39 @@ def select(adata, paths):
                       var=adata.var[cols("var")], **maps)
 
 
-def open_view(base, deltas=(), only=None):
-    """read_lazy(base) + fields from delta stores. With `only` (a decl's reads): attach and keep only
-    those, fail if a non-optional one is missing or its recorded semantics differ."""
-    a = ad.experimental.read_lazy(base)
+def read_lazy(base):
+    """read_lazy of a .zarr/.h5ad path, or of a VIRTUAL_COMPOSE kerchunk reference file (.json)."""
+    if str(base).endswith(".json"):
+        from virtual_compose import read  # virtualizarr only when needed
+        base = read(base)
+    return ad.experimental.read_lazy(base)
+
+
+def open_view(base, outputs=(), only=None):
+    """read_lazy(base) + the fields earlier steps' outputs provide. With `only` (a decl's reads): attach and keep
+    only those, fail if a non-optional one is missing or its recorded semantics differ."""
+    a = read_lazy(base)
     h, sem = base_hash(a), {}
-    for d in deltas:
-        g = zarr.open_group(d, mode="r")
-        meta = g.attrs["anndata_delta"]
+    for out in outputs:
+        meta = zarr.open_group(out, mode="r").attrs[ATTR]
         if meta["base"] != h:
-            raise ValueError(f"delta {d} was written for base {meta['base']}, this base is {h} ({base})")
-        for path in meta["provides"]:
+            raise ValueError(f"output {out} was written for base {meta['base']}, this base is {h} ({base})")
+        o = ad.experimental.read_lazy(out)
+        for path in meta["fields"]:
             if only is not None and path not in only:
                 continue
             slot, key = split(path)
             if slot == "X":
-                a.X = ad.experimental.read_elem_lazy(g["X"])
-            elif slot in ("obs", "var"):
-                getattr(a, slot)[key] = ad.experimental.read_elem_lazy(g[slot])[key]
-            elif slot == "uns":
-                a.uns[key] = ad.io.read_elem(g["uns"][key])
+                a.X = o.X
             else:
-                getattr(a, slot)[key] = ad.experimental.read_elem_lazy(g[slot][key])
+                getattr(a, slot)[key] = getattr(o, slot)[key]
             sem[path] = meta["semantics"].get(path)
     if only is None:
         return a
     have = fields_of(a)
     missing = [p for p, s in only.items() if not s.get("optional") and p not in have]
     if missing:
-        raise KeyError(f"required fields missing from {base} + {len(deltas)} deltas: {missing}")
+        raise KeyError(f"required fields missing from {base} + {len(outputs)} outputs: {missing}")
     bad = [f"{p}: want {s['semantics']}, got {sem[p]}" for p, s in only.items()
            if s.get("semantics") and sem.get(p) and sem[p] != s["semantics"]]
     if bad:
@@ -148,32 +148,31 @@ def _check(path, v, spec, shape):
         raise ValueError(f"{path}: shape {v.shape}, declared {spec['shape']}")
 
 
-def write_delta(out, adata, decl, before, by):
-    """Write the declared `writes` of `adata` (after the step ran) to a new delta zarr store.
-    Fails if the step created a field it didn't declare, or skipped a non-optional one."""
+def write_output(out, adata, decl, before, by, base):
+    """Write a step's output: the base's obs/var annotations + the declared `writes` of `adata` (after the step ran),
+    as a self-sufficient zarr AnnData. Fails if the step created a field it didn't declare or skipped a non-optional
+    one, on a dtype/shape mismatch, or if the step changes the shape (`rebases`: write a new base instead)."""
     writes, have = decl["writes"], fields_of(adata)
     if decl["rebases"]:
-        raise ValueError(f"{by} rebases (changes shape): write a new base, not a delta")
+        raise ValueError(f"{by} rebases (changes shape): write a new base, not an output")
     undeclared = sorted(have - set(before) - set(writes))
     missing = sorted(p for p, s in writes.items() if not s.get("optional") and p not in have)
     if undeclared or missing:
         raise ValueError(f"{by}: undeclared writes {undeclared}, declared but not written {missing}")
-    root = zarr.open_group(out, mode="w-")
-    groups = {}
-    for path in (p for p in writes if p in have):
+    b = read_lazy(base)
+    o = select(b, {f"{s}.{c}" for s in ("obs", "var") for c in getattr(b, s).columns}).to_memory()  # annotations only
+    fields = sorted(p for p in writes if p in have)
+    for path in fields:
         v = get(adata, path)
         _check(path, v, writes[path], adata.shape)
         slot, key = split(path)
         if slot == "X":
-            ad.io.write_elem(root, "X", v)
+            o.X = v
         else:
-            groups.setdefault(slot, {})[key] = v
-    for slot, d in groups.items():
-        if slot in ("obs", "var"):
-            d = getattr(adata, slot)[list(d)]  # dataframe, indexed by the base's names
-        ad.io.write_elem(root, slot, d)
-    root.attrs["anndata_delta"] = {
-        "provides": sorted(p for p in writes if p in have), "base": base_hash(adata), "by": by,
+            getattr(o, slot)[key] = v
+    o.write_zarr(out)
+    zarr.open_group(out, mode="r+").attrs[ATTR] = {
+        "fields": fields, "base": base_hash(adata), "by": by,
         "semantics": {p: s["semantics"] for p, s in writes.items() if s.get("semantics")},
         "params": json.loads(json.dumps(decl["params"], default=str))}
     return out

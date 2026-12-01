@@ -4,7 +4,7 @@ anndata:
   params: [use, rep, out]
   reads:
     "${use}": {}                                 # connectivities, e.g. obsp.neighbors
-    "${rep}": {semantics: embedding}             # e.g. obsm.X_pca
+    "${rep}": {semantics: embedding}             # e.g. obsm.pca
   writes:
-    "${out}": {dtype: float32, shape: [n_obs, 2], semantics: embedding}   # e.g. obsm.X_umap
+    "${out}": {dtype: float32, shape: [n_obs, 2], semantics: embedding}   # e.g. obsm.umap (scanpy v2 preset name)
     "uns.${out#*.}": {}

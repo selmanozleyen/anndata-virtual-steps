@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "anndata>=0.13.4",
+    "anndata-ooc",
     "arro3-core>=0.9.1",
     "dask>=2026.11.0",
     "h5py>=3.16.0",
@@ -15,3 +16,7 @@ dependencies = [
     "virtualizarr>=2.8.0",
     "zarr>=3.4.2",
 ]
+
+[tool.uv.sources]
+anndata-ooc = { path = "../anndata-ooc", editable = true }
+virtualizarr = { path = "../VirtualiZarr", editable = true }

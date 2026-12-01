@@ -33,6 +33,37 @@ wheels = [
 ]
 
 [[package]]
+name = "anndata-ooc"
+version = "0.0.1"
+source = { editable = "../anndata-ooc" }
+dependencies = [
+    { name = "anndata" },
+    { name = "h5py" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "scipy" },
+    { name = "zarr" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anndata", specifier = ">=0.13" },
+    { name = "anndata", extras = ["lazy"], marker = "extra == 'lazy'" },
+    { name = "h5py" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "scipy" },
+    { name = "zarr", specifier = ">=3.4,<3.5" },
+]
+provides-extras = ["lazy"]
+
+[package.metadata.requires-dev]
+test = [
+    { name = "anndata", extras = ["lazy"] },
+    { name = "pytest" },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1885,8 +1916,7 @@ wheels = [
 
 [[package]]
 name = "virtualizarr"
-version = "2.8.0"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../VirtualiZarr" }
 dependencies = [
     { name = "numcodecs" },
     { name = "numpy" },
@@ -1898,9 +1928,77 @@ dependencies = [
     { name = "xarray" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/39/5b/afea95b845acdd17f324a753200a0b8b59d8f2548ff3b5c29fa10817a51d/virtualizarr-2.8.0.tar.gz", hash = "sha256:b630dcb8684dbc8e2ad36126a42ee0d67a7cddbfb8e542c1ff9e90f486c159b2", size = 917965, upload-time = "2026-10-14T21:57:59.244Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d0/24/e77f17a9fe6d43162403cc73bbdbd03691da8689f1c90e91aa30a6235bf5/virtualizarr-2.8.0-py3-none-any.whl", hash = "sha256:beaa972560095e1201c9f0ba238b09ff1d9c49f902f7261733561e0c70b8ba75", size = 817358, upload-time = "2026-10-14T21:57:57.383Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "aiohttp", marker = "extra == 'remote'" },
+    { name = "arro3-core", marker = "extra == 'zarr'" },
+    { name = "astropy", marker = "extra == 'fits'" },
+    { name = "fastparquet", marker = "extra == 'kerchunk'" },
+    { name = "fastparquet", marker = "extra == 'kerchunk-parquet'" },
+    { name = "fsspec", marker = "extra == 'remote'" },
+    { name = "gribberish", marker = "extra == 'grib'", specifier = ">=1.3.0" },
+    { name = "h5py", marker = "extra == 'hdf'" },
+    { name = "hdf5plugin", marker = "extra == 'hdf'" },
+    { name = "icechunk", marker = "extra == 'icechunk'", specifier = ">=2.0.3" },
+    { name = "imagecodecs", marker = "extra == 'hdf'" },
+    { name = "imagecodecs-numcodecs", marker = "extra == 'hdf'", specifier = "==2024.6.1" },
+    { name = "kerchunk", marker = "extra == 'hdf4'", specifier = ">=0.2.8" },
+    { name = "numcodecs", specifier = ">=0.15.1" },
+    { name = "numpy", specifier = ">=2.1.0" },
+    { name = "obspec-utils", specifier = ">=0.9.0" },
+    { name = "obstore", specifier = ">=0.7.0" },
+    { name = "packaging" },
+    { name = "pandas", marker = "extra == 'kerchunk'" },
+    { name = "requests", marker = "extra == 'remote'" },
+    { name = "s3fs", marker = "extra == 'remote'" },
+    { name = "ujson" },
+    { name = "universal-pathlib" },
+    { name = "virtual-tiff", marker = "extra == 'tiff'" },
+    { name = "virtualizarr", extras = ["fits"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["grib"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["hdf"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["hdf4"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["icechunk"], marker = "extra == 'all-writers'" },
+    { name = "virtualizarr", extras = ["kerchunk"], marker = "extra == 'all-writers'" },
+    { name = "virtualizarr", extras = ["kerchunk-parquet"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["remote"], marker = "extra == 'fits'" },
+    { name = "virtualizarr", extras = ["remote"], marker = "extra == 'hdf4'" },
+    { name = "virtualizarr", extras = ["remote"], marker = "extra == 'kerchunk-parquet'" },
+    { name = "virtualizarr", extras = ["tiff"], marker = "extra == 'all-parsers'" },
+    { name = "virtualizarr", extras = ["zarr"], marker = "extra == 'all-parsers'" },
+    { name = "xarray", specifier = ">=2025.6.0" },
+    { name = "zarr", specifier = ">=3.1.6" },
+]
+provides-extras = ["remote", "hdf", "zarr", "fits", "tiff", "grib", "kerchunk-parquet", "hdf4", "all-parsers", "icechunk", "kerchunk", "all-writers"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "codecov" },
+    { name = "dask" },
+    { name = "lithops" },
+    { name = "mypy" },
+    { name = "pandas-stubs" },
+    { name = "pooch" },
+    { name = "pre-commit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "pytest-mypy" },
+    { name = "pytest-timeout" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+    { name = "s3fs" },
+]
+docs = [
+    { name = "markdown-exec", extras = ["ansi"] },
+    { name = "mkdocs", specifier = ">=1.6.1" },
+    { name = "mkdocs-material", extras = ["imaging"], specifier = ">=9.6.14" },
+    { name = "mkdocs-redirects", specifier = ">=1.2.1" },
+    { name = "mkdocstrings", specifier = ">=0.29.1" },
+    { name = "mkdocstrings-python", specifier = ">=1.16.10" },
+    { name = "pandera", extras = ["xarray"], specifier = ">=0.31.0" },
+    { name = "ruff" },
 ]
 
 [[package]]
@@ -2005,6 +2103,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "anndata" },
+    { name = "anndata-ooc" },
     { name = "arro3-core" },
     { name = "dask" },
     { name = "h5py" },
@@ -2020,6 +2119,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anndata", specifier = ">=0.13.4" },
+    { name = "anndata-ooc", editable = "../anndata-ooc" },
     { name = "arro3-core", specifier = ">=0.9.1" },
     { name = "dask", specifier = ">=2026.11.0" },
     { name = "h5py", specifier = ">=3.16.0" },
@@ -2028,6 +2128,6 @@ requires-dist = [
     { name = "scanpy", specifier = ">=1.13.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy", specifier = ">=1.18.1" },
-    { name = "virtualizarr", specifier = ">=2.8.0" },
+    { name = "virtualizarr", editable = "../VirtualiZarr" },
     { name = "zarr", specifier = ">=3.4.2" },
 ]

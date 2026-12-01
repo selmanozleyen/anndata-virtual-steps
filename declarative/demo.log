@@ -1,22 +1,22 @@
 ### check_declarations.py
 scanpy 1.13.0, anndata 0.13.4
-ok pca                    {'n_comps': 20, 'use': 'X', 'mask': None, 'out': 'obsm.X_pca'}
+ok pca                    {'n_comps': 20, 'use': 'X', 'mask': None, 'out': 'obsm.pca'}
    reads  ['X']
-   writes ['obsm.X_pca', 'uns.X_pca', 'varm.X_pca']
-ok pca                    {'n_comps': 10, 'use': 'layers.counts', 'mask': 'var.highly_variable', 'out': 'obsm.pca'}
-   reads  ['layers.counts', 'var.highly_variable']
    writes ['obsm.pca', 'uns.pca', 'varm.pca']
-ok neighbors              {'n_neighbors': 15, 'use': 'obsm.X_pca', 'out': 'obsp.neighbors'}
-   reads  ['obsm.X_pca']
+ok pca                    {'n_comps': 10, 'use': 'layers.counts', 'mask': 'var.highly_variable', 'out': 'obsm.pca_counts'}
+   reads  ['layers.counts', 'var.highly_variable']
+   writes ['obsm.pca_counts', 'uns.pca_counts', 'varm.pca_counts']
+ok neighbors              {'n_neighbors': 15, 'use': 'obsm.pca', 'out': 'obsp.neighbors'}
+   reads  ['obsm.pca']
    writes ['obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors']
-ok neighbors              {'n_neighbors': 10, 'use': 'obsm.X_pca', 'out': 'obsp.nn'}
-   reads  ['obsm.X_pca']
+ok neighbors              {'n_neighbors': 10, 'use': 'obsm.pca', 'out': 'obsp.nn'}
+   reads  ['obsm.pca']
    writes ['obsp.nn', 'obsp.nn_distances', 'uns.nn']
-ok umap                   {'use': 'obsp.neighbors', 'rep': 'obsm.X_pca', 'out': 'obsm.X_umap'}
-   reads  ['obsm.X_pca', 'obsp.neighbors']
-   writes ['obsm.X_umap', 'uns.X_umap']
-ok umap                   {'use': 'obsp.nn', 'rep': 'obsm.X_pca', 'out': 'obsm.um'}
-   reads  ['obsm.X_pca', 'obsp.nn']
+ok umap                   {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}
+   reads  ['obsm.pca', 'obsp.neighbors']
+   writes ['obsm.umap', 'uns.umap']
+ok umap                   {'use': 'obsp.nn', 'rep': 'obsm.pca', 'out': 'obsm.um'}
+   reads  ['obsm.pca', 'obsp.nn']
    writes ['obsm.um', 'uns.um']
 ok highly_variable_genes  {'n_top_genes': 50, 'use': 'X', 'batch': None}
    reads  ['X']
@@ -31,38 +31,34 @@ ok filter_cells           {'min_genes': None, 'min_counts': 150, 'out': 'obs.n_c
    reads  ['X']
    writes ['obs.n_counts']
 errors:
-   KeyError: "required fields missing from $TMP/base.zarr + 0 deltas: ['obsp.neighbors', 'obsm.X_pca']"
-   ValueError: delta $TMP/pca.zarr was written for base 8ea477a87af940f8, this base is 1a2b2565946d76a6 ($TMP/other.zarr)
-   ValueError: x: undeclared writes ['X', 'layers.counts', 'obs.batch', 'obsm.X_pca', 'obsm.X_umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.X_pca', 'uns.X_umap', 'uns.neighbors', 'varm.X_pca'], declared but not written []
+   KeyError: "required fields missing from $TMP/base.zarr + 0 outputs: ['obsp.neighbors', 'obsm.pca']"
+   ValueError: output $TMP/pca.zarr was written for base 8ea477a87af940f8, this base is 1a2b2565946d76a6 ($TMP/other.zarr)
+   ValueError: x: undeclared writes ['X', 'layers.counts', 'obs.batch', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.umap', 'varm.pca'], declared but not written []
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params must be explicit, missing ['out']
-   ValueError: field path 'obsm.X_pca.0' is a slice (A.obsm['X_pca'][:, 0]), not a whole field
+   ValueError: 'obsm.pca.0' refers to part of an array (['obsm', 'pca', 0]); a whole array or obs column is needed.
 all declarations match scanpy
-### good chain: PCA -> NEIGHBORS -> UMAP -> VIRTUAL_COMPOSE
+### good chain: PCA -> NEIGHBORS -> VIRTUAL_COMPOSE -> UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/declarative/nf/work
-[PROCESS 29/749fd0] PCA (pca small)
-[PROCESS b3/c2fbba] NEIGHBORS (neighbors small)
-[PROCESS 54/66acb3] UMAP (umap small)
-[PROCESS af/b9b68d] VIRTUAL_COMPOSE (small)
-fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_pca, obsm.X_umap, obsm.X_umap_old, obsp.neighbors, obsp.neighbors_distances, uns.X_pca, uns.X_umap, uns.neighbors, uns.source, var.gene_type, varm.X_pca]
-composed: /Users/selman/projects/zarr-overlay-demo/declarative/nf/work/af/b9b68da0d7e750d252f3583ca8a469/small.icechunk
+[PROCESS 34/3e4407] PCA (pca small)
+[PROCESS 4e/618a60] NEIGHBORS (neighbors small)
+[PROCESS dc/8de325] VIRTUAL_COMPOSE (small)
+[PROCESS 00/73cf39] UMAP (umap small)
+fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.umap, obsp.neighbors, obsp.neighbors_distances, uns.neighbors, uns.pca, uns.source, uns.umap, var.gene_type, varm.pca]
+base: small.json
+outputs: umap.zarr
 [SUCCESS] completed=4 failed=0 cached=0
 ### miswired chain: UMAP -> PCA -> NEIGHBORS
-  scanpy/umap on 'small' reads [obsp.neighbors, obsm.X_pca], which no upstream step provides.
+  scanpy/umap on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
     available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, uns.source, var.gene_type] -- Check script 'fields.nf' at line: 24
 [FAILED] completed=0 failed=0 cached=0
-### VIRTUAL_COMPOSE output of the good chain: one AnnData, chunks are refs into base + deltas
-19 kB written for AnnData object with n_obs × n_vars = 2000 × 500
+### result of the good chain: composed refs (base + pca + neighbors) + UMAP's output on top
+VIRTUAL_COMPOSE wrote 37 kB of kerchunk refs
+composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_umap_old', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.umap', 'var.gene_type', 'varm.pca']
+umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 2000 × 500
     obs: 'cell_type', 'batch', 'n_counts'
     var: 'gene_type'
-    uns: 'X_pca', 'neighbors', 'source', 'X_umap'
-    obsm: 'X_pca', 'X_umap', 'X_umap_old'
-    varm: 'X_pca'
-    obsp: 'neighbors', 'neighbors_distances'
-    layers: 'log1p', None (.X)
-['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_pca', 'obsm.X_umap', 'obsm.X_umap_old', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.X_pca', 'uns.X_umap', 'uns.neighbors', 'uns.source', 'var.gene_type', 'varm.X_pca']
-{'provides': ['obsm.X_umap', 'uns.X_umap'], 'base': '9c7ddd62c22bf280', 'by': 'scanpy.umap@1.13.0', 'semantics': {'obsm.X_umap': 'embedding'}, 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.X_pca', 'out': 'obsm.X_umap'}}
-real 45.34
-user 47.46
-sys 5.14
+    uns: 'umap'
+    obsm: 'umap'
+{'fields': ['obsm.umap', 'uns.umap'], 'base': '9c7ddd62c22bf280', 'by': 'scanpy.umap@1.13.0', 'semantics': {'obsm.umap': 'embedding'}, 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}

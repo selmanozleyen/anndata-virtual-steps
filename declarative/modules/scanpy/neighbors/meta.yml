@@ -3,7 +3,7 @@ description: sc.pp.neighbors (scanpy >= 1.13) on an obsm representation.
 anndata:
   params: [n_neighbors, use, out]
   reads:
-    "${use}": {semantics: embedding}             # e.g. obsm.X_pca
+    "${use}": {semantics: embedding}             # e.g. obsm.pca
   writes:
     "${out}": {dtype: float32, shape: [n_obs, n_obs]}               # connectivities, e.g. obsp.neighbors
     "${out}_distances": {dtype: float64, shape: [n_obs, n_obs]}
