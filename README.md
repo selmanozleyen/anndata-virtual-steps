@@ -132,7 +132,7 @@ sample boundary equal `ad.concat`. `check_declarations.py` also concatenates thr
 
 Needs anndata's lazy reader to accept rectilinear grids: zarr raises `NotImplementedError` for `.chunks` on them, and dask's `from_array` and
 anndata's lazy array wrapper both read it via `getattr(x, "chunks", None)`. Fixed in `../anndata-rectilinear` (2 small changes + 2 tests; all
-778 lazy tests pass).
+779 lazy tests pass).
 
 ## What is checked where
 
