@@ -1,0 +1,15 @@
+name: scanpy_pca
+description: sc.pp.pca. Emits a delta with the embedding, loadings and uns entry.
+anndata:
+  params:            # scanpy kwargs that change WHICH fields are touched (defaults as the module passes them)
+    n_comps: 50
+    layer: null
+    mask_var: null   # passed explicitly: scanpy's default silently uses var.highly_variable if present
+    key_added: null
+  reads:
+    "${layer:+layers.}${layer:-X}": {semantics: log_normalized}
+    "var.${mask_var}": {dtype: bool}
+  writes:
+    "obsm.${key_added:-X_pca}": {dtype: float32, shape: [n_obs, "${n_comps}"], semantics: embedding}
+    "varm.${key_added:-PCs}": {shape: [n_vars, "${n_comps}"]}
+    "uns.${key_added:-pca}": {}

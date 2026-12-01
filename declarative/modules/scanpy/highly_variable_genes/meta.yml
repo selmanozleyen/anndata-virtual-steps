@@ -1,0 +1,17 @@
+name: scanpy_highly_variable_genes
+description: sc.pp.highly_variable_genes, flavor seurat (the default; other flavors write other columns).
+anndata:
+  params:
+    n_top_genes: null
+    batch_key: null
+  reads:
+    X: {semantics: log_normalized}
+    "obs.${batch_key}": {}
+  writes:
+    var.highly_variable: {dtype: bool}
+    var.means: {dtype: float64}
+    var.dispersions: {dtype: float64}
+    var.dispersions_norm: {dtype: float32}
+    "${batch_key:+var.highly_variable_nbatches}": {dtype: int64}
+    "${batch_key:+var.highly_variable_intersection}": {dtype: bool}
+    uns.hvg: {}

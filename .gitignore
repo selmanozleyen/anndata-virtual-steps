@@ -6,3 +6,4 @@ nf/results/
 nf/.nextflow*
 .nextflow*
 __pycache__/
+work/

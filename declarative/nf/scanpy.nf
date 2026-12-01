@@ -1,0 +1,17 @@
+include { declaration; checkFields; withWrites } from './fields.nf'
+
+// One process for all scanpy modules here; an nf-core module would be one of these per tool.
+process SCANPY {
+    tag "${name} ${meta.id}"
+    input:
+    tuple val(meta), path(base), path(deltas)
+    val name
+    val args
+    output:
+    tuple val(withWrites(meta, name, args)), path("${base}", includeInputs: true), path('*.delta.zarr', includeInputs: true)
+    script:
+    checkFields(meta, name, declaration(name, args))   // runs at task creation: nothing submitted if it fails
+    """
+    python ${projectDir}/../run_scanpy.py ${projectDir}/../modules/scanpy/${name} '${groovy.json.JsonOutput.toJson(args)}' ${name}.delta.zarr ${base} ${deltas.join(' ')}
+    """
+}

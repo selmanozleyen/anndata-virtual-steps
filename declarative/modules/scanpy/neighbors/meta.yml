@@ -1,0 +1,13 @@
+name: scanpy_neighbors
+description: sc.pp.neighbors on an obsm representation.
+anndata:
+  params:
+    n_neighbors: 15
+    use_rep: X_pca   # passed explicitly: scanpy's None means X_pca, "pca", or X (n_vars <= 50), else runs PCA itself
+    key_added: null
+  reads:
+    "obsm.${use_rep}": {semantics: embedding}
+  writes:
+    "obsp.${key_added:-}${key_added:+_}connectivities": {dtype: float32, shape: [n_obs, n_obs]}
+    "obsp.${key_added:-}${key_added:+_}distances": {dtype: float64, shape: [n_obs, n_obs]}
+    "uns.${key_added:-neighbors}": {}
