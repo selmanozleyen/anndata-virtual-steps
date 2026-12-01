@@ -1,17 +1,33 @@
+nextflow.enable.types = true
+
 // base (+ outputs) -> one self-contained zarr AnnData: what gets published. The only full copy in the pipeline.
 process ANNDATA_MATERIALIZE {
-    tag "${meta.id}"
+    tag "${id}"
 
     conda "${moduleDir}/environment.yml"
 
+    ext [
+        prefix: { output_prefix ?: "${id}" }
+    ]
+
     input:
-    tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')
+    record(
+        id: String,
+        meta: Record?,
+        base: Path,
+        outputs: Set<Path>,
+        output_prefix: String?
+    )
+
+    stage:
+    stageAs outputs, 'outputs/*'
 
     output:
-    tuple val(meta), path("${prefix}.zarr"), emit: anndata
-    path "versions.yml", emit: versions, topic: versions
+    record(id: id, meta: meta, anndata: file("${task.ext.prefix}.zarr"))
+
+    topic:
+    record(process: "${task.process}", tool: 'anndata', version: file('version.txt').text.trim()) >> 'versions'
 
     script:
-    prefix = task.ext.prefix ?: "${meta.id}"
     template('materialize.py')
 }

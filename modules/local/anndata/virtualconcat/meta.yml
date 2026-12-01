@@ -3,17 +3,67 @@ name: anndata_virtualconcat
 description: AnnData bases with the same var_names -> one AnnData concatenated along obs, as kerchunk refs (per-inner-chunk refs, re-encoded partial seams, rectilinear chunk grid).
 keywords: [anndata, virtualizarr, kerchunk, zarr, concatenation]
 input:
-  - - metas:
-        type: list
-        description: the samples' meta maps
-    - bases:
-        type: file
-        description: AnnData zarr bases (no output stores)
+  - type: record
+    description: Samples to concatenate along obs
+    fields:
+      id:
+        type: String
+        description: "Sample (or concat) identifier, the default output prefix"
+      meta:
+        type: Record
+        optional: true
+        description: "Pipeline-specific information, passed to the output; never read by the module"
+      bases:
+        type: List<Path>
+        description: "One base per sample, in order (staged as in1/, in2/, ...)"
+      samples:
+        type: List<Record>
+        description: "Per sample: id, fields, shapes, n_vars (not staged)"
 output:
-  anndata:
-    - - meta:
-          type: map
-          description: "[id: concat, fields: X/layers/obs/obsm common to all samples + var of the first]"
-      - concat.json:
-          type: file
-          description: kerchunk refs of the concatenation; the base for later steps
+  - type: record
+    description: The concatenation as kerchunk refs, the base for later steps
+    fields:
+      id:
+        value: 'id'
+        type: String
+        description: "From the input record"
+      meta:
+        value: 'meta'
+        type: Record
+        optional: true
+        description: "From the input record"
+      base:
+        value: 'file(''concat.json'')'
+        type: Path
+        description: "Kerchunk reference file"
+      outputs:
+        value: '[].toSet()'
+        type: Set<Path>
+        description: "Empty"
+      fields:
+        value: 'concat.fields'
+        type: List
+        description: "X/layers/obs/obsm common to all samples + var of the first"
+      shapes:
+        value: 'concat.shapes'
+        type: Map
+        description: "Shapes of those fields"
+      n_vars:
+        value: 'concat.n_vars'
+        type: Integer
+        optional: true
+        description: "Shared n_vars"
+topics:
+  versions:
+    - type: record
+      fields:
+        process:
+          value: '"${task.process}"'
+          type: String
+        tool:
+          value: "'anndata'"
+          type: String
+        version:
+          value: "file('version.txt').text.trim()"
+          type: String
+          description: The version of the tool

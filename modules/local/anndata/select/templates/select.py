@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
+import glob
 import anndata
 from pathlib import Path
 from anndata_fields import open_view
 from anndata_fields.selection import write_selection
 
 names = Path("${names}").read_text().splitlines()
-write_selection("${prefix}.zarr", open_view("${base}", "${outputs}".split()), names, "${args.axis}", ${args.make_unique ? 'True' : 'False'})
-with open("versions.yml", "w") as f:
-    print('"${task.process}":', file=f)
-    print(f'  anndata: "{anndata.__version__}"', file=f)
+write_selection("${task.ext.prefix}.zarr", open_view("${base}", sorted(glob.glob("outputs/*"))), names, "${axis}", ${make_unique ? 'True' : 'False'})
+with open("version.txt", "w") as f:
+    print(anndata.__version__, file=f)

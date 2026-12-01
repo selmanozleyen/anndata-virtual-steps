@@ -1,20 +1,52 @@
+nextflow.enable.types = true
+
 include { anndataStep } from 'plugin/nf-anndata'
 
 process SQUIDPY_SPATIAL_NEIGHBORS_RADIUS {
-    tag "${meta.id}"
+    tag "${id}"
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
 
+    ext [
+        prefix: { output_prefix ?: "${id}_spatial_neighbors" }
+    ]
+
     input:
-    tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')   // base AnnData + earlier steps' output stores
+    record(
+        id: String,
+        meta: Record?,
+        base: Path,
+        outputs: Set<Path>,
+        fields: List,
+        shapes: Map,
+        n_vars: Integer?,
+        spatial_key: String,
+        library_key: String?,
+        radius: Float,
+        key_added: String,
+        output_prefix: String?
+    )
+
+    stage:
+    stageAs outputs, 'outputs/*'
 
     output:
-    tuple val(fields.meta), path(base, includeInputs: true), path('outputs/*', includeInputs: true, arity: '1..*'), emit: anndata
-    path "versions.yml", emit: versions, topic: versions
+    record(
+        id: id,
+        meta: meta,
+        base: base,
+        outputs: files('outputs/*', includeInputs: true),   // earlier output stores + this step's
+        fields: anndata.fields as List,
+        shapes: anndata.shapes as Map,
+        n_vars: n_vars,
+    )
+
+    topic:
+    record(process: "${task.process}", tool: 'squidpy', version: file('version.txt').text.trim()) >> 'versions'
 
     script:
-    fields = anndataStep(meta, moduleDir, task.ext.args)   // meta.yml `anndata:` with ext.args; a miswired step fails here, unsubmitted
-    prefix = task.ext.prefix ?: "${meta.id}_spatial_neighbors"
+    // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
+    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [spatial_key: spatial_key, library_key: library_key, radius: radius, key_added: key_added])
     template('spatial_neighbors_radius.py')
 }

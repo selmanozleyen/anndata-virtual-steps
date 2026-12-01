@@ -1,20 +1,48 @@
+nextflow.enable.types = true
+
 // base + outputs -> a new base re-indexed to a list of obs (or var) names: subset, reorder or repeat.
 process ANNDATA_SELECT {
-    tag "${meta.id}"
+    tag "${id}"
 
     conda "${moduleDir}/environment.yml"
 
+    ext [
+        prefix: { output_prefix ?: "${id}_selected" }
+    ]
+
     input:
-    tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*'), path(names)   // names: one per line
+    record(
+        id: String,
+        meta: Record?,
+        base: Path,
+        outputs: Set<Path>,
+        fields: List,
+        shapes: Map,
+        n_vars: Integer?,
+        names: Path,           // obs (or var) names, one per line
+        axis: String,          // obs | var
+        make_unique: Boolean,  // repeated names are an error unless true
+        output_prefix: String?
+    )
+
+    stage:
+    stageAs outputs, 'outputs/*'
 
     output:
-    tuple val(new_meta), path("${prefix}.zarr"), val([]), emit: anndata
-    path "versions.yml", emit: versions, topic: versions
+    record(
+        id: id,
+        meta: meta,
+        base: file("${task.ext.prefix}.zarr"),
+        outputs: [].toSet(),
+        fields: fields,
+        shapes: shapes,
+        n_vars: axis == 'var' ? null : n_vars   // the names are data: a var selection's length is unknown here
+    )
+
+    topic:
+    record(process: "${task.process}", tool: 'anndata', version: file('version.txt').text.trim()) >> 'versions'
 
     script:
-    args = task.ext.args ?: [axis: 'obs', make_unique: false]
-    if (!(args.axis in ['obs', 'var'])) error("ANNDATA_SELECT: axis is obs or var, not '${args.axis}'")
-    new_meta = args.axis == 'var' ? meta + [n_vars: null] : meta   // the names are data: a var selection's length is unknown here
-    prefix = task.ext.prefix ?: "${meta.id}_selected"
+    if (!(axis in ['obs', 'var'])) error("ANNDATA_SELECT: axis is obs or var, not '${axis}'")
     template('select.py')
 }

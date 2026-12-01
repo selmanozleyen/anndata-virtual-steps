@@ -1,21 +1,52 @@
+nextflow.enable.types = true
+
 include { anndataStep } from 'plugin/nf-anndata'
 
 process SCANPY_FILTER_CELLS {
-    tag "${meta.id}"
+    tag "${id}"
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
 
+    ext [
+        prefix: { output_prefix ?: "${id}_filter_cells" }
+    ]
+
     input:
-    tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')   // base AnnData + earlier steps' output stores
+    record(
+        id: String,
+        meta: Record?,
+        base: Path,
+        outputs: Set<Path>,
+        fields: List,
+        shapes: Map,
+        n_vars: Integer?,
+        min_genes: Integer?,
+        min_counts: Integer?,
+        out: List,
+        output_prefix: String?
+    )
+
+    stage:
+    stageAs outputs, 'outputs/*'
 
     output:
-    tuple val(fields.meta), path(base, includeInputs: true), path('outputs/*', includeInputs: true, arity: '1..*'), emit: anndata
-    tuple val(fields.meta), path(base, includeInputs: true), path('outputs/*', includeInputs: true, arity: '1..*'), path("${prefix}.obs_names.txt"), emit: selection   // + the cells kept: ANNDATA_SELECT's input
-    path "versions.yml", emit: versions, topic: versions
+    record(
+        id: id,
+        meta: meta,
+        base: base,
+        outputs: files('outputs/*', includeInputs: true),   // earlier output stores + this step's
+        fields: anndata.fields as List,
+        shapes: anndata.shapes as Map,
+        n_vars: n_vars,
+        names: file("${task.ext.prefix}.obs_names.txt"),   // the cells kept: ANNDATA_SELECT's input
+    )
+
+    topic:
+    record(process: "${task.process}", tool: 'scanpy', version: file('version.txt').text.trim()) >> 'versions'
 
     script:
-    fields = anndataStep(meta, moduleDir, task.ext.args)   // meta.yml `anndata:` with ext.args; a miswired step fails here, unsubmitted
-    prefix = task.ext.prefix ?: "${meta.id}_filter_cells"
+    // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
+    anndata = anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [min_genes: min_genes, min_counts: min_counts, out: out])
     template('filter_cells.py')
 }

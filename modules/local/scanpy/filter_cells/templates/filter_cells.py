@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import glob
 import json
 import os
 import scanpy as sc
@@ -13,9 +14,8 @@ def filter_cells(adata, out, **kw):
     return list(adata.obs_names[mask])
 
 
-kept = step(json.loads(${fields.decl_json}), "${base}", "${outputs}".split(), "outputs/${prefix}.zarr", filter_cells)
-with open("${prefix}.obs_names.txt", "w") as f:
+kept = step(json.loads(${anndata.decl_json}), "${base}", sorted(glob.glob("outputs/*")), "outputs/${task.ext.prefix}.zarr", filter_cells)
+with open("${task.ext.prefix}.obs_names.txt", "w") as f:
     f.writelines(n + os.linesep for n in kept)
-with open("versions.yml", "w") as f:
-    print('"${task.process}":', file=f)
-    print(f'  scanpy: "{sc.__version__}"', file=f)
+with open("version.txt", "w") as f:
+    print(sc.__version__, file=f)

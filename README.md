@@ -24,22 +24,27 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 
 ## What's different than nf-core:
 
-A full module in that shape: [`modules/local/scanpy/pca/`](modules/local/scanpy/pca/) (`main.nf`, `meta.yml`, `templates/pca.py`); local until upstreamed.
+Modules follow nf-core's draft spec for static types and records ([nf-core/website#4527](https://github.com/nf-core/website/pull/4527),
+canary [nf-core/modules#13798](https://github.com/nf-core/modules/pull/13798)): `nextflow.enable.types = true`, one record in, one record out,
+versions on the `versions` topic, `ext.prefix` defaulting to the `output_prefix` field. A full module: [`modules/local/scanpy/pca/`](modules/local/scanpy/pca/)
+(`main.nf`, `meta.yml`, `templates/pca.py`); local until upstreamed.
 
 1. **An `anndata:` section in each scverse module's `meta.yml`**: its params and the fields it reads and writes, templated by
    those params. A field id is anndata.acc's JSON list (`A.to_json`): `[obsm, pca]`, `[obs, batch]`, `[layers, null]` for X, `[uns, key]`;
    no dot strings, so keys with dots are never ambiguous. Syntax: the plugin's README, "Declared fields for pipeline steps"; example:
-   [`modules/local/scanpy/pca/meta.yml`](modules/local/scanpy/pca/meta.yml). Params come from `ext.args` (a map,
-   [`conf/modules.config`](conf/modules.config)); the template gets the resolved declaration as JSON and `anndata_fields.step` runs the
-   tool with field-valued params as anndata.acc refs (`sc.pp.pca(adata, use=A.layers["log1p"], ...)`).
+   [`modules/local/scanpy/pca/meta.yml`](modules/local/scanpy/pca/meta.yml). The params are typed fields of the module's input record
+   (`n_comps: Integer?`, `use: List`, `mask: List?`, `out: List`; `?` = may be null, null = none). The template gets the resolved declaration
+   as JSON and `anndata_fields.step` runs the tool with field-valued params as anndata.acc refs (`sc.pp.pca(adata, use=A.layers["log1p"], ...)`).
 2. **Every naming param is explicit** (`use`, `out`, …), so field names never come from tool defaults. Default names follow
    scanpy's v2 preset: `[obsm, pca]`, `[obsm, umap]`, `[obsp, neighbors]`.
 3. **A module's output is an output store**: obs/var names plus only its declared writes (annotations stay in the base), with root attr
    `anndata_output = {fields, base (hash of obs/var names), params}`.
-4. **Channels carry `[meta, base, outputs]`; `meta` has `fields`, `shapes`, `n_vars`** (from the base's metadata at pipeline
-   start, then each step's declared writes). One `anndataStep(meta, moduleDir, task.ext.args)` call checks a module's reads against `meta.fields` before submission and gives `meta + writes`;
-   `ANNDATA_VIRTUALCONCAT` also checks `n_vars` and the shapes of what it concatenates (a function in its `main.nf`). Modules never change obs/var; only `ANNDATA_SELECT` does, emitting
-   `[meta, new_base, []]` (`n_vars` unknown after a var selection, since the name list is data).
+4. **Channels carry `AnnDataView` records**: `id`, `meta`, `base`, `outputs`, and the tracked `fields`, `shapes`, `n_vars` (from the base's
+   metadata at pipeline start, then each step's declared writes). The tracking is in top-level fields, not `meta`, which modules must not
+   read. The workflow adds a step's params to the record it passes (`s + record(n_comps: 30, …)`); the module's output record drops them.
+   One `anndataStep(moduleDir, [id, fields, shapes], params)` call checks a module's reads before submission and gives the fields after it;
+   `ANNDATA_VIRTUALCONCAT` also checks `n_vars` and the shapes of what it concatenates (a function in its `main.nf`). Modules never change
+   obs/var; only `ANNDATA_SELECT` does, returning a new base with no outputs (`n_vars` unknown after a var selection, since the names are data).
    These checks live in nictru's Nextflow plugin [nf-anndata](https://github.com/nictru/nf-anndata), with the functions from
    [selmanozleyen/nf-anndata#1](https://github.com/selmanozleyen/nf-anndata/pull/1) (`anndataMeta`, `anndataStep`, `declaration`); the demo
    pins `nf-anndata@0.6.0` as if that PR were released.

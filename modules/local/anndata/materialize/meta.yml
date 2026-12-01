@@ -3,20 +3,54 @@ name: anndata_materialize
 description: Base + output stores (or kerchunk refs) -> one self-contained zarr AnnData, for publishing. The only full copy.
 keywords: [anndata, zarr]
 input:
-  - - meta:
-        type: map
-        description: sample id and `fields`
-    - base:
-        type: file
-        description: AnnData base (zarr, h5ad or kerchunk refs .json)
-    - outputs:
-        type: file
-        description: output stores written for this base
+  - type: record
+    description: An AnnData view
+    fields:
+      id:
+        type: String
+        description: "Sample (or concat) identifier, the default output prefix"
+      meta:
+        type: Record
+        optional: true
+        description: "Pipeline-specific information, passed to the output; never read by the module"
+      base:
+        type: Path
+        description: "AnnData base (zarr, h5ad, or kerchunk refs .json)"
+      outputs:
+        type: Set<Path>
+        description: "Output stores of earlier steps on this base (`anndata_output` attrs), staged under outputs/"
+      output_prefix:
+        type: String
+        optional: true
+        description: "Output file prefix (overridden by `ext.prefix`)"
 output:
-  anndata:
-    - - meta:
-          type: map
-          description: unchanged
-      - "*.zarr":
-          type: file
-          description: ordinary zarr AnnData with every field of base + outputs; valid without work/
+  - type: record
+    description: One self-contained AnnData
+    fields:
+      id:
+        value: 'id'
+        type: String
+        description: "From the input record"
+      meta:
+        value: 'meta'
+        type: Record
+        optional: true
+        description: "From the input record"
+      anndata:
+        value: 'file("${task.ext.prefix}.zarr")'
+        type: Path
+        description: "zarr AnnData with every field of base + outputs; valid without work/"
+topics:
+  versions:
+    - type: record
+      fields:
+        process:
+          value: '"${task.process}"'
+          type: String
+        tool:
+          value: "'anndata'"
+          type: String
+        version:
+          value: "file('version.txt').text.trim()"
+          type: String
+          description: The version of the tool

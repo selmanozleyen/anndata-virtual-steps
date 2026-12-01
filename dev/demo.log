@@ -1,5 +1,5 @@
 ### 1. declarations vs the real scanpy/squidpy
-24 passed in 22.41s
+24 passed in 30.28s
 
 ### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)
 
@@ -37,22 +37,22 @@ The following invalid input values have been detected:
 
 * Missing required parameter(s): outdir
 
- -- Check script 'subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf' at line: 13 or see '.nextflow.log' file for more details
+ -- Check script 'subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf' at line: 27 or see '.nextflow.log' file for more details
 
 $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS 32/7afc34] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS 12/632753] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS 6d/ec1968] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS b8/27988c] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
-[PROCESS ae/2b354b] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
-[PROCESS 9e/fd785c] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS f3/3bd151] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS cc/440126] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS 45/f883f5] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS 97/276c51] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS 2e/af51fd] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[PROCESS 64/1db1b0] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS c7/4143df] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 39/db02ff] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS 2d/198d76] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
+[PROCESS 34/ea562b] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
+[PROCESS 99/e0075b] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS 22/269b6e] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS 10/96066b] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS 2d/757552] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 9d/c68595] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS 4d/27763e] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
 [SUCCESS] completed=11 failed=0 cached=0
 
@@ -69,7 +69,7 @@ $ nextflow run . --entry MISWIRED --input assets/samplesheet.csv --outdir result
 
 Caused by:
   scanpy_umap on 'sampleA' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
-    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obs, sample], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 17
+    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obs, sample], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 49
 
 
   template('umap.py')
@@ -81,14 +81,14 @@ Caused by:
 $ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS ff/86a8fc] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
-[PROCESS 9b/597141] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS a3/96360e] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS 85/a4324f] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
-[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT'
+[PROCESS 6f/0a7efa] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
+[PROCESS 16/d000f8] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 8f/8e1f81] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS c5/8d6248] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
+[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)'
 
 Caused by:
-  concat: samples differ in n_vars [sampleA:500, sampleC:400]; only aligned var can be concatenated -- Check script 'modules/local/anndata/virtualconcat/main.nf' at line: 22
+  concat: samples differ in n_vars [sampleA: 500, sampleC: 400]; only aligned var can be concatenated -- Check script 'modules/local/anndata/virtualconcat/main.nf' at line: 37
 
 
   template('virtualconcat.py')
@@ -113,7 +113,7 @@ results/concat.zarr/varm
 results/concat.zarr/uns
 results/concat.zarr/raw
 results/concat.zarr/X
-results/versions.yml
+results/version.txt
 
 results/concat.zarr: a self-contained AnnData (21 fields), readable without work/:
 AnnData object with n_obs × n_vars = 1766 × 500
