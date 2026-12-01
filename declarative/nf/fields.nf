@@ -1,27 +1,22 @@
 // Groovy side of ../fields.py: resolve a module's meta.yml declaration and check meta.fields.
 
-def resolve(String s, Map p) {          // ${p} (null if unset), ${p:-word}, ${p:+word}
-    def unset = false
-    def out = s.replaceAll(/\$\{(\w+)(?::([-+])([^}]*))?\}/) { all, name, op, word ->
-        def v = p[name] in [null, ''] ? null : p[name].toString()
-        if (op == '-') return v == null ? word : v
-        if (op == '+') return v == null ? '' : word
-        if (v == null) unset = true
-        return v ?: ''
-    }
-    return unset ? null : out
+def resolve(String s, Map p) {          // ${p} (null if p is null), ${p#*.} (value without its slot)
+    def refs = (s =~ /\$\{(\w+)(#\*\.)?\}/).collect { it[1] }
+    if (refs.any { p[it] == null }) return null
+    return s.replaceAll(/\$\{(\w+)(#\*\.)?\}/) { all, name, strip -> strip ? p[name].toString().tokenize('.').drop(1).join('.') : p[name].toString() }
 }
 
-def declaration(String name, Map args) {
+def declaration(String name, Map args) {    // all declared params must be passed explicitly
     def a = new org.yaml.snakeyaml.Yaml().load(file("${projectDir}/../modules/scanpy/${name}/meta.yml").text).anndata
-    def unknown = args.keySet() - (a.params ?: [:]).keySet()
-    if (unknown) error("scanpy/${name}: params ${unknown} not declared under anndata.params")
-    def p = (a.params ?: [:]) + args
-    return [reads: entries(a.reads, p), writes: entries(a.writes, p), rebases: a.rebases ?: false]
+    def declared = (a.params ?: []) as Set
+    if (args.keySet() - declared) error("scanpy/${name}: params ${args.keySet() - declared} not declared under anndata.params")
+    if (declared - args.keySet()) error("scanpy/${name}: params must be explicit, missing ${declared - args.keySet()}")
+    return [reads: entries(a.reads, args), writes: entries(a.writes, args), rebases: a.rebases ?: false]
 }
 
-def entries(Map m, Map p) {             // resolved path -> spec; entries whose key resolves to null/"" dropped
-    (m ?: [:]).collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, v -> k }
+def entries(Map m, Map p) {             // resolved path -> spec; dropped if `when` param or a referenced param is null
+    (m ?: [:]).findAll { k, v -> !(v?.when) || p[v.when] != null }
+        .collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, v -> k }
 }
 
 def checkFields(Map meta, String name, Map d) {

@@ -1,15 +1,11 @@
 name: scanpy_pca
-description: sc.pp.pca. Emits a delta with the embedding, loadings and uns entry.
+description: sc.pp.pca (scanpy >= 1.13). Emits a delta with the embedding, loadings and uns entry.
 anndata:
-  params:            # scanpy kwargs that change WHICH fields are touched (defaults as the module passes them)
-    n_comps: 50
-    layer: null
-    mask_var: null   # passed explicitly: scanpy's default silently uses var.highly_variable if present
-    key_added: null
+  params: [n_comps, use, mask, out]   # all required; field-valued ones are anndata accessor strings
   reads:
-    "${layer:+layers.}${layer:-X}": {semantics: log_normalized}
-    "var.${mask_var}": {dtype: bool}
+    "${use}": {semantics: log_normalized}       # e.g. X, layers.log1p
+    "${mask}": {dtype: bool}                    # e.g. var.highly_variable; null = all genes
   writes:
-    "obsm.${key_added:-X_pca}": {dtype: float32, shape: [n_obs, "${n_comps}"], semantics: embedding}
-    "varm.${key_added:-PCs}": {shape: [n_vars, "${n_comps}"]}
-    "uns.${key_added:-pca}": {}
+    "${out}": {dtype: float32, shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.X_pca
+    "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}   # dtype follows the input matrix
+    "uns.${out#*.}": {}

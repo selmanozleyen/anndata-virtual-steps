@@ -2,7 +2,7 @@
 
 usage: run_scanpy.py MODULE_DIR PARAMS_JSON OUT.zarr BASE [DELTA ...]
 """
-import inspect, json, sys
+import json, sys
 from importlib.metadata import version
 from pathlib import Path
 import scanpy as sc
@@ -13,9 +13,7 @@ FUNCS = {"pca": sc.pp.pca, "neighbors": sc.pp.neighbors, "umap": sc.tl.umap,
 
 
 def call(name, adata, decl):
-    """Call the scanpy function with the decl's params (declaration-only params dropped)."""
-    fn = FUNCS[name]
-    fn(adata, **{k: v for k, v in decl["params"].items() if k in inspect.signature(fn).parameters})
+    FUNCS[name](adata, **decl["params"])  # params are scanpy kwargs; field ones are accessor strings
 
 
 if __name__ == "__main__":

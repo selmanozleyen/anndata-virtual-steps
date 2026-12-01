@@ -14,18 +14,22 @@ from fields import load, select, fields_of, get, write_delta, open_view, _check
 from run_scanpy import call
 
 warnings.filterwarnings("ignore")
+warnings.filterwarnings("error", category=FutureWarning)  # no deprecated scanpy API (attributed to the caller, so no module= filter)
 MOD = Path(__file__).parent / "modules/scanpy"
+PCA = {"n_comps": 20, "use": "X", "mask": None, "out": "obsm.X_pca"}
+NEIGHBORS = {"n_neighbors": 15, "use": "obsm.X_pca", "out": "obsp.neighbors"}
+UMAP = {"use": "obsp.neighbors", "rep": "obsm.X_pca", "out": "obsm.X_umap"}
 CASES = [
-    ("pca", {}),
-    ("pca", {"n_comps": 10, "layer": "counts", "mask_var": "highly_variable", "key_added": "pc2"}),
-    ("neighbors", {}),
-    ("neighbors", {"n_neighbors": 10, "key_added": "nn"}),
-    ("umap", {}),
-    ("umap", {"neighbors_key": "nn", "key_added": "um"}),
-    ("highly_variable_genes", {"n_top_genes": 50}),
-    ("highly_variable_genes", {"n_top_genes": 50, "batch_key": "batch"}),
-    ("filter_cells", {"min_genes": 45}),
-    ("filter_cells", {"min_counts": 150}),
+    ("pca", PCA),
+    ("pca", {"n_comps": 10, "use": "layers.counts", "mask": "var.highly_variable", "out": "obsm.pca"}),
+    ("neighbors", NEIGHBORS),
+    ("neighbors", {"n_neighbors": 10, "use": "obsm.X_pca", "out": "obsp.nn"}),
+    ("umap", UMAP),
+    ("umap", {"use": "obsp.nn", "rep": "obsm.X_pca", "out": "obsm.um"}),
+    ("highly_variable_genes", {"n_top_genes": 50, "use": "X", "batch": None}),
+    ("highly_variable_genes", {"n_top_genes": 50, "use": "X", "batch": "obs.batch"}),
+    ("filter_cells", {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}),
+    ("filter_cells", {"min_genes": None, "min_counts": 150, "out": "obs.n_counts"}),
 ]
 
 
@@ -38,10 +42,10 @@ def full():
                    var=pd.DataFrame(index=[f"g{i}" for i in range(200)]))
     a.layers["counts"] = a.X.copy()
     sc.pp.normalize_total(a); sc.pp.log1p(a)
-    sc.pp.highly_variable_genes(a, n_top_genes=50)
-    sc.pp.pca(a, n_comps=20)
-    sc.pp.neighbors(a, use_rep="X_pca")
-    sc.pp.neighbors(a, use_rep="X_pca", key_added="nn")
+    sc.pp.highly_variable_genes(a, n_top_genes=50, use="X")
+    sc.pp.pca(a, **PCA)
+    sc.pp.neighbors(a, **NEIGHBORS)
+    sc.pp.neighbors(a, n_neighbors=10, use="obsm.X_pca", out="obsp.nn")
     return a
 
 
@@ -73,24 +77,24 @@ def check_roundtrip(src, tmp):
     base = f"{tmp}/base.zarr"
     select(src, ["X", "obs.batch", "layers.counts"]).write_zarr(base)
     deltas = []
-    for name, params in [("pca", {"n_comps": 20}), ("neighbors", {}), ("umap", {})]:
+    for name, params in [("pca", PCA), ("neighbors", NEIGHBORS), ("umap", UMAP)]:
         decl = load(MOD / name / "meta.yml", params)
         a = open_view(base, deltas, only=decl["reads"]).to_memory()
         before = fields_of(a); call(name, a, decl)
         deltas.append(write_delta(f"{tmp}/{name}.zarr", a, decl, before, by=f"scanpy.{name}"))
     v = open_view(base, deltas)
-    assert {"obsm.X_pca", "obsm.X_umap", "obsp.connectivities", "uns.neighbors", "obs.batch"} <= fields_of(v)
-    ref = select(src, ["X"]).copy()  # same chain in memory (src's own X_pca used var.highly_variable implicitly)
-    sc.pp.pca(ref, n_comps=20, mask_var=None); sc.pp.neighbors(ref, use_rep="X_pca")
-    np.testing.assert_allclose(v.obsm["X_pca"].compute(), ref.obsm["X_pca"], rtol=1e-4, atol=1e-4)
-    assert abs(v.obsp["connectivities"].compute() - ref.obsp["connectivities"]).max() < 1e-5
+    assert {"obsm.X_pca", "obsm.X_umap", "obsp.neighbors", "uns.neighbors", "obs.batch"} <= fields_of(v)
+    np.testing.assert_allclose(v.obsm["X_pca"].compute(), src.obsm["X_pca"], rtol=1e-4, atol=1e-4)
+    assert abs(v.obsp["neighbors"].compute() - src.obsp["neighbors"]).max() < 1e-5
     m = v[:50].to_memory()
-    assert m.obsm["X_umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,)
+    assert m.obsm["X_umap"].shape == (50, 2) and m.uns["X_pca"]["variance"].shape == (20,)
     errs = []
-    for f in [lambda: open_view(base, [], only=load(MOD / "umap/meta.yml")["reads"]),           # missing fields
+    for f in [lambda: open_view(base, [], only=load(MOD / "umap/meta.yml", UMAP)["reads"]),     # missing fields
               lambda: open_view(f"{tmp}/other.zarr", deltas),                                     # other base
-              lambda: write_delta(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml"), "writes": {}}, set(), "x"),
-              lambda: load(MOD / "pca/meta.yml", {"use_highly_variable": True})]:                 # undeclared param
+              lambda: write_delta(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), "x"),
+              lambda: load(MOD / "pca/meta.yml", {**PCA, "key_added": "pc"}),                     # undeclared param
+              lambda: load(MOD / "pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None}),     # implicit `out`
+              lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.X_pca.0"})]:               # not a whole field
         try:
             f(); errs.append(None)
         except Exception as e:

@@ -1,66 +1,74 @@
 """Declared AnnData fields for pipeline steps on top of the delta convention.
 
-Field path = `slot.key`, split on the FIRST dot only (`obs.my.col` -> obs column "my.col").
-`X` has no key. uns is addressed at top-level-key granularity: `uns.pca` is the whole uns["pca"] dict.
-Templates in declaration keys/values: `${p}` (entry dropped if p unset), `${p:-word}` (word if p unset),
-`${p:+word}` (word if p set, else ""). Keys that resolve to "" are dropped.
+Field path = anndata's own accessor string (`anndata.acc.A.resolve`, anndata >= 0.13): `X`, `layers.k`,
+`obs.col`, `var.col`, `obsm.k`, `varm.k`, `obsp.k`, `varp.k`. obs/var/layers split on the first dot
+(`obs.qc.pct_mt` is column "qc.pct_mt"); in obsm/varm a second dot means a column (`obsm.k.0`), which is a
+slice, not a field. Plus `uns.<key>` (top-level uns key; anndata has no uns accessor yet, anndata#2657).
+These are the strings scanpy >= 1.13 accepts for `use=` / `out=`.
+
+Every param in a declaration is required (no defaults); null is allowed and means "none".
+Templates: `${p}` (value; the entry is dropped if p is null), `${p#*.}` (value without its slot: "obsm.pca" -> "pca").
+Entry option `when: p` keeps the entry only if p is not null.
 """
 import hashlib, json, re
 import anndata as ad, numpy as np, yaml, zarr
+from anndata.acc import A, AdRef, GraphAcc, LayerAcc, MetaAcc, MultiAcc
 
-SLOTS = ("obs", "var", "obsm", "varm", "obsp", "varp", "layers", "uns")
-_T = re.compile(r"\$\{(\w+)(?::([-+])([^}]*))?\}")
+_T = re.compile(r"\$\{(\w+)(#\*\.)?\}")
 
 
 def split(path):
-    if path == "X":
-        return "X", None
-    slot, _, key = path.partition(".")
-    if slot not in SLOTS or not key:
-        raise ValueError(f"bad field path {path!r}: want X or <{'|'.join(SLOTS)}>.<key>")
-    return slot, key
+    """Field path -> (slot, key), parsed by anndata's accessor grammar."""
+    if path.startswith("uns.") and len(path) > 4:
+        return "uns", path[4:]
+    try:
+        acc = A.resolve(path)
+    except ValueError as e:
+        raise ValueError(f"bad field path {path!r}: {e}") from None
+    match acc:
+        case LayerAcc(k=None):
+            return "X", None
+        case LayerAcc(k=k):
+            return "layers", k
+        case MultiAcc(dim=d, k=k):
+            return f"{d}m", k
+        case GraphAcc(dim=d, k=k):
+            return f"{d}p", k
+        case AdRef(acc=MetaAcc(dim=d), idx=str(col)):
+            return d, col
+    raise ValueError(f"field path {path!r} is a slice ({acc!r}), not a whole field")
 
 
 def _sub(s, p):
-    """Expand templates in s; None if a required `${p}` is unset."""
-    unset = []
-    def f(m):
-        v = p.get(m[1])
-        v = None if v is None or v == "" else str(v)
-        if m[2] == "-":
-            return m[3] if v is None else v
-        if m[2] == "+":
-            return "" if v is None else m[3]
-        if v is None:
-            unset.append(m[1])
-        return v or ""
-    out = _T.sub(f, s)
-    return None if unset else out
+    """Expand templates in s; None if a referenced param is null."""
+    if any(p[m[1]] is None for m in _T.finditer(s)):
+        return None
+    return _T.sub(lambda m: str(p[m[1]]).partition(".")[2] if m[2] else str(p[m[1]]), s)
 
 
 def _resolve(entries, p):
     out = {}
     for k, spec in (entries or {}).items():
-        k = _sub(k, p)
-        if not k:
+        spec = dict(spec or {})
+        if spec.get("when") and p[spec.pop("when")] is None or (k := _sub(k, p)) is None:
             continue
         split(k)
-        spec = dict(spec or {})
         if "shape" in spec:
             spec["shape"] = [int(_sub(d, p)) if isinstance(d, str) and "$" in d else d for d in spec["shape"]]
         out[k] = spec
     return out
 
 
-def load(meta_yml, params=None):
-    """The `anndata:` section of a module's meta.yml, with params resolved."""
+def load(meta_yml, params):
+    """The `anndata:` section of a module's meta.yml, resolved with params (all must be given)."""
     a = yaml.safe_load(open(meta_yml))["anndata"]
-    unknown = set(params or {}) - set(a.get("params") or {})
-    if unknown:
-        raise ValueError(f"{meta_yml}: params {sorted(unknown)} not declared under anndata.params")
-    p = {**(a.get("params") or {}), **(params or {})}
-    return {"params": p, "rebases": bool(a.get("rebases")),
-            "reads": _resolve(a.get("reads"), p), "writes": _resolve(a.get("writes"), p)}
+    declared = set(a.get("params") or [])
+    if extra := set(params) - declared:
+        raise ValueError(f"{meta_yml}: params {sorted(extra)} not declared under anndata.params")
+    if missing := declared - set(params):
+        raise ValueError(f"{meta_yml}: params must be explicit, missing {sorted(missing)}")
+    return {"params": dict(params), "rebases": bool(a.get("rebases")),
+            "reads": _resolve(a.get("reads"), params), "writes": _resolve(a.get("writes"), params)}
 
 
 def fields_of(adata):

@@ -1,14 +1,10 @@
 name: scanpy_umap
-description: sc.tl.umap on a neighbors graph.
+description: sc.tl.umap (scanpy >= 1.13) on a neighbors graph.
 anndata:
-  params:
-    neighbors_key: null
-    key_added: null
-    use_rep: X_pca   # declaration-only (not a umap kwarg): umap reads obsm[uns[neighbors_key].params.use_rep]
+  params: [use, rep, out]
   reads:
-    "uns.${neighbors_key:-neighbors}": {}
-    "obsp.${neighbors_key:-}${neighbors_key:+_}connectivities": {}
-    "obsm.${use_rep}": {semantics: embedding}
+    "${use}": {}                                 # connectivities, e.g. obsp.neighbors
+    "${rep}": {semantics: embedding}             # e.g. obsm.X_pca
   writes:
-    "obsm.${key_added:-X_umap}": {dtype: float32, shape: [n_obs, 2], semantics: embedding}
-    "uns.${key_added:-umap}": {}
+    "${out}": {dtype: float32, shape: [n_obs, 2], semantics: embedding}   # e.g. obsm.X_umap
+    "uns.${out#*.}": {}

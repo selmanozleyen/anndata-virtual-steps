@@ -1,12 +1,9 @@
 name: scanpy_filter_cells
-description: sc.pp.filter_cells. Drops cells, so the output is a new base, not a delta.
+description: sc.pp.filter_cells (scanpy >= 1.13). Drops cells, so the output is a new base, not a delta.
 anndata:
   rebases: true
-  params:
-    min_genes: null
-    min_counts: null
+  params: [min_genes, min_counts, out]
   reads:
     X: {semantics: raw_counts}
   writes:
-    "${min_genes:+obs.n_genes}": {dtype: int64}
-    "${min_counts:+obs.n_counts}": {}
+    "${out}": {}                                 # per-cell gene or count numbers, e.g. obs.n_genes
