@@ -183,8 +183,7 @@ wheels = [
 
 [[package]]
 name = "anndata"
-version = "0.13.4"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../anndata-rectilinear" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "h5py" },
@@ -198,9 +197,131 @@ dependencies = [
     { name = "typing-extensions", marker = "python_full_version < '3.15'" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/27/94/ded0e45490ad65d1232d3bc3bc618fb24d33d8e87653baca1553074261be/anndata-0.13.4.tar.gz", hash = "sha256:fadee3955b4b826dd23d9c0aa296147d8624f8222210b6c8abc3c115a111dce4", size = 2376085, upload-time = "2026-09-18T12:58:50.131Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/54/23/f1b1af76bc5a1845d5fcad297e4c460223a7670f1ca15e167d7dcf32aaab/anndata-0.13.4-py3-none-any.whl", hash = "sha256:028c4e4f968a68965d3d0fc465c947890fa8e5aa6d2506104590f46080c7736d", size = 190231, upload-time = "2026-09-18T12:58:48.639Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "aiohttp", marker = "extra == 'lazy'" },
+    { name = "array-api-compat", specifier = ">=1.7.1" },
+    { name = "cupy", marker = "extra == 'gpu'" },
+    { name = "cupy-cuda11x", marker = "extra == 'cu11'" },
+    { name = "cupy-cuda12x", marker = "extra == 'cu12'" },
+    { name = "cupy-cuda13x", marker = "extra == 'cu13'" },
+    { name = "dask", extras = ["array"], marker = "extra == 'dask'", specifier = ">=2024.5.1,!=2024.8.*,!=2024.9.*,!=2025.2.*,!=2025.3.*,!=2025.4.*,!=2025.5.*,!=2025.6.*,!=2025.7.*,!=2025.8.*" },
+    { name = "dask", extras = ["array"], marker = "extra == 'lazy'", specifier = ">=2024.5.1,!=2024.8.*,!=2024.9.*,!=2025.2.*,!=2025.3.*,!=2025.4.*,!=2025.5.*,!=2025.6.*,!=2025.7.*,!=2025.8.*" },
+    { name = "h5py", specifier = ">=3.11" },
+    { name = "legacy-api-wrap" },
+    { name = "natsort" },
+    { name = "numpy", specifier = ">=2.1" },
+    { name = "packaging", specifier = ">=24.2" },
+    { name = "pandas", specifier = ">=2.3" },
+    { name = "requests", marker = "extra == 'lazy'" },
+    { name = "scipy", specifier = ">=1.14,!=1.17.0" },
+    { name = "scverse-misc", extras = ["settings"], specifier = ">=0.1.0" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'", specifier = ">=4.16" },
+    { name = "xarray", marker = "extra == 'lazy'", specifier = ">=2025.6.1" },
+    { name = "zarr", specifier = ">=3.1" },
+]
+provides-extras = ["cu11", "cu12", "cu13", "dask", "gpu", "lazy"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "towncrier", specifier = ">=24.8.0" },
+    { name = "types-array-api" },
+]
+dev-doc = [
+    { name = "towncrier", specifier = ">=24.8.0" },
+    { name = "types-array-api" },
+]
+doc = [
+    { name = "anndata", extras = ["dask"] },
+    { name = "awkward", specifier = ">=2.6.3" },
+    { name = "ipython" },
+    { name = "mudata" },
+    { name = "myst-nb", specifier = ">=1.4" },
+    { name = "myst-parser" },
+    { name = "pandas", specifier = ">=3" },
+    { name = "scanpydoc", extras = ["theme", "typehints"], specifier = ">=0.17.1" },
+    { name = "scverse-misc", extras = ["sphinx"] },
+    { name = "sphinx", specifier = ">=9.1" },
+    { name = "sphinx-autodoc-typehints", specifier = ">=3.13.6" },
+    { name = "sphinx-book-theme", specifier = ">=1.1" },
+    { name = "sphinx-copybutton" },
+    { name = "sphinx-design" },
+    { name = "sphinx-issues", specifier = ">=5.0.1" },
+    { name = "sphinxext-opengraph" },
+    { name = "towncrier", specifier = ">=24.8.0" },
+    { name = "types-array-api" },
+]
+test = [
+    { name = "anndata", extras = ["dask"] },
+    { name = "anndata", extras = ["lazy"] },
+    { name = "awkward", specifier = ">=2.6.3" },
+    { name = "boltons" },
+    { name = "dask", extras = ["distributed"] },
+    { name = "fast-array-utils", specifier = ">=1.2.3" },
+    { name = "filelock" },
+    { name = "joblib" },
+    { name = "jsonschema" },
+    { name = "matplotlib" },
+    { name = "openpyxl" },
+    { name = "pooch" },
+    { name = "pyarrow" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-memray" },
+    { name = "pytest-mock" },
+    { name = "pytest-randomly" },
+    { name = "pytest-xdist", extras = ["psutil"] },
+    { name = "scanpy", specifier = ">=1.10" },
+    { name = "scikit-learn" },
+]
+test-array-api = [
+    { name = "anndata", extras = ["dask"] },
+    { name = "awkward", specifier = ">=2.6.3" },
+    { name = "boltons" },
+    { name = "dask", extras = ["distributed"] },
+    { name = "filelock" },
+    { name = "jax", specifier = ">=0.6.0" },
+    { name = "jaxlib", specifier = ">=0.6.0" },
+    { name = "joblib" },
+    { name = "jsonschema" },
+    { name = "matplotlib" },
+    { name = "openpyxl" },
+    { name = "pooch" },
+    { name = "pyarrow" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-memray" },
+    { name = "pytest-mock" },
+    { name = "pytest-randomly" },
+    { name = "pytest-xdist", extras = ["psutil"] },
+    { name = "scanpy", specifier = ">=1.10" },
+    { name = "scikit-learn" },
+]
+test-jax = [
+    { name = "jax", specifier = ">=0.6.0" },
+    { name = "jaxlib", specifier = ">=0.6.0" },
+]
+test-min = [
+    { name = "anndata", extras = ["dask"] },
+    { name = "awkward", specifier = ">=2.6.3" },
+    { name = "boltons" },
+    { name = "dask", extras = ["distributed"] },
+    { name = "filelock" },
+    { name = "joblib" },
+    { name = "jsonschema" },
+    { name = "matplotlib" },
+    { name = "openpyxl" },
+    { name = "pooch" },
+    { name = "pyarrow" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-memray" },
+    { name = "pytest-mock" },
+    { name = "pytest-randomly" },
+    { name = "pytest-xdist", extras = ["psutil"] },
+    { name = "scanpy", specifier = ">=1.10" },
+    { name = "scikit-learn" },
 ]
 
 [[package]]
@@ -222,7 +343,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anndata", specifier = ">=0.13.4" },
+    { name = "anndata", editable = "../anndata-rectilinear" },
     { name = "arro3-core", specifier = ">=0.9.1" },
     { name = "dask", specifier = ">=2026.11.0" },
     { name = "h5py", specifier = ">=3.16.0" },

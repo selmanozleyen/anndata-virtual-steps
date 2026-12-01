@@ -10,8 +10,9 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 - **`VIRTUAL_COMPOSE`** turns base + outputs into one AnnData made of VirtualiZarr references (a readable kerchunk JSON, no data copied). Further
   steps can run on top of it.
 
-Versions: scanpy 1.13.0 (needs Python ≥ 3.13), anndata 0.13.4, zarr 3.4.2, Nextflow 26.10.2 (strict syntax). squidpy 1.8.4. One local editable
-dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream yet ([`upstream/virtualizarr-anndata-branch.md`](upstream/virtualizarr-anndata-branch.md)).
+Versions: scanpy 1.13.0 (needs Python ≥ 3.13), anndata 0.13.4, zarr 3.4.2, Nextflow 26.10.2 (strict syntax). squidpy 1.8.4. Two local editable
+dependencies with fixes not upstream yet ([`upstream/`](upstream/)): `../VirtualiZarr` on branch **`anndata`** (xarray-free kerchunk writer, #1142) and
+`../anndata-rectilinear` (anndata `0.13.4` + lazy reads of rectilinear chunk grids, branch **`rectilinear-lazy-read`**).
 
 | file | what |
 |---|---|
@@ -19,15 +20,19 @@ dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not upstream ye
 | `fields.py` | `load` (declaration + params), `open_view`, `write_output`, `fields_of`, `select`, `base_hash`, `split` |
 | `run_step.py` | `step(module, params, base, outputs, out)` = `open_view(only=reads)` → the tool's function → `write_output`; `reindex(...)` writes a new base instead. Adding a tool = a `meta.yml` + one `FUNCS` entry. |
 | `virtual_compose.py` | `VIRTUAL_COMPOSE`: base + outputs → one kerchunk reference file; `open_refs(out)` opens it |
+| `virtual_concat.py` | `VIRTUAL_CONCAT`: samples → one AnnData concatenated along obs, as kerchunk refs (rectilinear chunk grids) |
 | `check_declarations.py` | fails if a declaration stops matching what scanpy reads/writes, or uses deprecated scanpy API; checks outputs + compose |
 | `nf/` | `fields.nf` (Groovy side), `step.nf` (`STEP` for output-writing modules, `REINDEX` for index-changing ones, used as `SCANPY_PCA`, `SCANPY_FILTER_CELLS`, …), `main.nf` (good and miswired chains); `bin/` links the scripts |
 | `demo.sh` → `demo.log` | runs all of the above |
 
 ```bash
-uv sync                                                       # needs ../VirtualiZarr on branch `anndata`
-uv run python make_data.py 2000 500 data/small.zarr
+uv sync                                                       # needs ../VirtualiZarr and ../anndata-rectilinear (see above)
+uv run python make_data.py 2000 500 data/small.zarr                # miswired chain
+uv run python make_data.py 1300 500 data/sampleA.zarr A            # good chain: two samples
+uv run python make_data.py 900 500 data/sampleB.zarr B
 uv run python check_declarations.py
-cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_FILTER_CELLS -> SCANPY_PCA -> SCANPY_NEIGHBORS -> SQUIDPY_SPATIAL_NEIGHBORS_RADIUS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+cd nf && ~/.local/bin/nextflow run main.nf                    # per sample SCANPY_FILTER_CELLS -> VIRTUAL_CONCAT -> SCANPY_PCA -> SCANPY_NEIGHBORS
+                                                              #   -> SQUIDPY_SPATIAL_NEIGHBORS_RADIUS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 ~/.local/bin/nextflow run main.nf --chain miswired            # SCANPY_UMAP first: fails, nothing submitted
 ```
 
@@ -99,20 +104,35 @@ for big data it would write the lazy view chunk by chunk.
 
 ## VIRTUAL_COMPOSE: VirtualiZarr references
 
-`virtual_compose.py` (~70 lines):
-- VirtualiZarr's `ZarrParser`/`HDFParser` turn the base (`.zarr` or `.h5ad`) and each output into chunk manifests (file, offset, length).
-- Each output's `fields` are grafted into the base's `ManifestGroup` tree (obs/var columns appended to `column-order`; an existing field is an error).
-- The tree is written with `manifestgroup_to_kerchunk_refs` as **Zarr-v3 kerchunk refs**: one readable JSON mapping every zarr key to its
-  metadata or `[file, offset, length]`.
-- `open_refs(out)` opens it (`KerchunkJSONParser` → `ManifestStore`) for `ad.read_zarr` and `read_lazy`. `open_view` and the modules accept a `.json`
-  base, so steps can run on top.
-
-In the demo (1572 × 500 after filtering) `VIRTUAL_COMPOSE` combines the new base with the pca, neighbors and spatial-neighbors outputs into
-**51 kB of JSON** in ~2.5 s
-(mostly imports) and reads back with the same fields, values, uns params and base hash as `open_view(base, outputs)`.
+`virtual_compose.py`:
+- The base (`.zarr` or `.h5ad`) and each output become **Zarr-v3 kerchunk refs** via VirtualiZarr's `ZarrParser`/`HDFParser` and
+  `manifestgroup_to_kerchunk_refs`; a base that already is refs (`.json`, e.g. a `VIRTUAL_CONCAT` result) is used as is.
+- Each output's `fields` are added to the base's refs (obs/var columns appended to `column-order`; an existing field is an error).
+- The result is one readable JSON mapping every zarr key to its metadata or `[file, offset, length]`. `open_refs(out)` opens it through fsspec's
+  reference filesystem for `ad.read_zarr` and `read_lazy`; `open_view` and the modules accept a `.json` base, so steps can run on top.
 
 The refs are absolute paths into the base and the upstream `work/` dirs: valid only while those files exist, and kerchunk refs don't detect changed
 files. To publish something self-contained, materialize it: `ad.read_zarr(open_refs(out)).write_zarr(...)`.
+
+## VIRTUAL_CONCAT: concatenate samples along obs without copying
+
+`virtual_concat.py` implements the idea from [zarr-developers/VirtualiZarr#1111](https://github.com/zarr-developers/VirtualiZarr/issues/1111#issuecomment-6485393445)
+(comment by selmanozleyen) on kerchunk refs instead of Icechunk:
+- **Virtual unsharding:** read each shard's index and reference every inner chunk (a byte range inside the shard file).
+- **Seams:** each source's last inner chunk is padded on disk if partial; only that one chunk is re-encoded at its true length (inlined as base64).
+- **Rectilinear chunk grid** records the per-chunk lengths (`zarr.config["array.rectilinear_chunks"] = True`, set in `fields.py`).
+- AnnData specifics: CSR `X`/`layers` reference `data`/`indices` and inline a re-based `indptr`; dense `obsm` and the obs columns present in every
+  sample are concatenated (categoricals with differing categories, e.g. `obs.sample`, are merged and inlined); `var` comes from the first sample
+  (`var_names` must match); `uns`, `obsp`, `varm`, `varp` are dropped. Obs names must not overlap.
+
+In the demo two samples (1300 and 900 cells, filtered per sample to 1766) become **42 kB of refs**; `ad.read_zarr` and a lazy slice across the
+sample boundary equal `ad.concat`. `check_declarations.py` also concatenates three sharded arrays with partial last chunks (95, 70, 41 rows,
+20-row inner chunks): 12 chunk refs, exactly 3 re-encoded seams, byte-exact. Nextflow: `VIRTUAL_CONCAT` takes the samples sorted by id (stable
+`-resume`) and emits `[id: concat, fields: concatFields(...)]`, which equals the fields Python finds in the result.
+
+Needs anndata's lazy reader to accept rectilinear grids: zarr raises `NotImplementedError` for `.chunks` on them, and dask's `from_array` and
+anndata's lazy array wrapper both read it via `getattr(x, "chunks", None)`. Fixed in `../anndata-rectilinear` (2 small changes + 2 tests; all
+778 lazy tests pass).
 
 ## What is checked where
 
@@ -122,7 +142,7 @@ files. To publish something self-contained, materialize it: `ad.read_zarr(open_r
 | pipeline start | `fields.nf zarrFields(base)` | initial `meta.fields` from the base's consolidated `zarr.json`, with no job |
 | task start | `run_step.step` / `reindex` → `open_view(base, outputs, only=reads)` | right entry point for `reindexes`; output base hash = base hash; required reads present. The view holds **only** the declared reads. |
 | task end | `write_output` | no undeclared new field, no missing write, shape |
-| `demo.sh` | `check_declarations.py` | 12 (module, params) cases against the real scanpy and squidpy with `FutureWarning` as error, plus outputs → reindex (new base) → compose → UMAP on top |
+| `demo.sh` | `check_declarations.py` | 12 (module, params) cases against the real scanpy and squidpy with `FutureWarning` as error, plus outputs → reindex (new base) → compose → UMAP on top, and virtual concat (vs `ad.concat`, seams) |
 
 Each module emits `[meta + [fields: meta.fields + WRITES], base, outputs so far]`; `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so SCANPY_UMAP's
 base is the composed refs. The miswired chain in `demo.log`:

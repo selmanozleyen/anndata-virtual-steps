@@ -17,3 +17,4 @@ dependencies = [
 
 [tool.uv.sources]
 virtualizarr = { path = "../VirtualiZarr", editable = true }
+anndata = { path = "../anndata-rectilinear", editable = true }

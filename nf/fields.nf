@@ -42,3 +42,9 @@ def zarrFields(base) {                  // field list of a zarr AnnData from its
     }
     return f.sort()
 }
+
+def concatFields(List metas) {          // what VIRTUAL_CONCAT keeps: X/layers/obs/obsm common to all sources, var of the first
+    def common = metas[0].fields.findAll { f -> metas.every { m -> f in m.fields } }
+    common.findAll { f -> f == 'X' || ['layers.', 'obs.', 'obsm.'].any { p -> f.startsWith(p) } } + metas[0].fields.findAll { f -> f.startsWith('var.') }
+}
+

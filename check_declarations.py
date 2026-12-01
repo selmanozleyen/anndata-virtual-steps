@@ -13,7 +13,9 @@ from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
 from fields import load, select, fields_of, get, write_output, open_view, base_hash, read_lazy, _check
 from run_step import MODULES as MOD, function, reindex, step
-from virtual_compose import virtual_compose
+from virtual_compose import open_refs, virtual_compose
+from virtual_concat import concat_array, virtual_concat
+import json, zarr
 
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("error", category=FutureWarning)  # no deprecated API in our calls (attributed to the caller, so no module= filter)
@@ -125,6 +127,34 @@ def check_roundtrip(src, tmp):
 
 
 
+def check_concat(src, tmp):
+    """VIRTUAL_CONCAT: equals ad.concat (eager, and lazily across the boundary); seams with partial chunks are exact."""
+    halves = [src[:180], src[180:]]  # 300 cells -> two samples with distinct names
+    for i, h in enumerate(halves):
+        h = h.copy(); h.obs["sample"] = pd.Categorical([f"s{i}"] * h.n_obs)  # categories differ: merged and inlined
+        select(h, ["X", "layers.counts", "obs.batch", "obs.sample", "obsm.spatial"]).write_zarr(f"{tmp}/s{i}.zarr")
+    out = virtual_concat(f"{tmp}/concat.json", [f"{tmp}/s0.zarr", f"{tmp}/s1.zarr"])
+    want = ad.concat([ad.read_zarr(f"{tmp}/s{i}.zarr") for i in (0, 1)])
+    got = ad.read_zarr(open_refs(out))
+    assert (got.X != want.X).nnz == 0 and (got.layers["counts"] != want.layers["counts"]).nnz == 0
+    assert np.array_equal(got.obsm["spatial"], want.obsm["spatial"]) and got.obs_names.equals(want.obs_names)
+    assert list(got.obs["sample"].astype(str)) == list(want.obs["sample"].astype(str)) and list(got.obs.columns) == ["batch", "sample"]
+    lz = read_lazy(out)[170:190].to_memory()
+    assert (lz.X != want[170:190].X).nnz == 0 and fields_of(read_lazy(out)) == {"X", "layers.counts", "obs.batch", "obs.sample", "obsm.spatial"}
+    # seams: sharded sources whose last inner chunk is partial (padded on disk) are re-encoded and inlined
+    rng = np.random.default_rng(1)
+    parts = [rng.random((n, 3), dtype=np.float32) for n in (95, 70, 41)]
+    for i, x in enumerate(parts):
+        zarr.create_array(f"{tmp}/seam{i}", name="x", data=x, shards=(60, 3), chunks=(20, 3))
+    refs = concat_array([Path(f"{tmp}/seam{i}") for i in range(3)], "x")
+    assert sum(isinstance(v, str) and v.startswith("base64:") for v in refs.values()) == 3, "one re-encoded seam per source"
+    Path(f"{tmp}/seam.json").write_text(json.dumps({"version": 1, "refs": {"zarr.json": json.dumps({"zarr_format": 3, "node_type": "group"})} | refs}))
+    x = zarr.open_group(open_refs(f"{tmp}/seam.json"), mode="r")["x"]
+    assert x.read_chunk_sizes[0] == (20, 20, 20, 20, 15, 20, 20, 20, 10, 20, 20, 1), x.read_chunk_sizes
+    np.testing.assert_array_equal(x[:], np.concatenate(parts))
+    print(f"ok virtual_concat: == ad.concat, lazy across the boundary, {len(refs) - 1} chunk refs incl. 3 re-encoded seams")
+
+
 if __name__ == "__main__":
     print(f"scanpy {version('scanpy')}, anndata {version('anndata')}")
     src = full()
@@ -133,4 +163,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         select(src[:200], ["X"]).write_zarr(f"{tmp}/other.zarr")
         check_roundtrip(src, tmp)
+        check_concat(src, tmp)
     print("all declarations match the tools")

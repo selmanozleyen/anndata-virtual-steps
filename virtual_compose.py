@@ -1,24 +1,22 @@
 #!/usr/bin/env python
 """VIRTUAL_COMPOSE: base + step outputs -> one AnnData as a kerchunk reference file. No data is copied.
 
-VirtualiZarr's parsers turn the base (.zarr or .h5ad) and each output into chunk manifests (file, offset, length).
-Each output's fields (attrs["anndata_output"]["fields"], not its copy of the base annotations) are grafted into the
-base's tree, and the tree is written as Zarr-v3 kerchunk refs: one readable JSON mapping every zarr key to its
-metadata or [file, offset, length]. `open_refs(out)` opens it as a zarr store (KerchunkJSONParser -> ManifestStore), so
-`ad.read_zarr` / `read_lazy` work, and it can be the base of further steps (same base hash).
+The base (.zarr or .h5ad) and each output are turned into Zarr-v3 kerchunk refs by VirtualiZarr's parsers and
+`manifestgroup_to_kerchunk_refs`; a base that is already refs (.json, e.g. a VIRTUAL_CONCAT result) is used as is.
+From each output only its fields (attrs["anndata_output"]["fields"]) are added, obs/var columns appended to
+column-order. The result is one readable JSON mapping every zarr key to its metadata or [file, offset, length];
+`open_refs(out)` opens it for ad.read_zarr / read_lazy, and it can be the base of further steps (same base hash).
 Valid only while the referenced files exist and are unchanged (kerchunk refs don't check that).
 
-Needs our VirtualiZarr branch (~/projects/VirtualiZarr, branch `anndata`): ManifestStore returning None for missing
-keys, kerchunk v3 refs with nested groups, an xarray-free ManifestGroup -> kerchunk writer, and #1142.
+Needs our VirtualiZarr branch (~/projects/VirtualiZarr, branch `anndata`) for the xarray-free writer and #1142.
 
 usage: virtual_compose.py OUT.json BASE [OUTPUT ...]
 """
 import json, sys
 from pathlib import Path
-import zarr
+import fsspec, zarr
 from obstore.store import LocalStore
-from virtualizarr.manifests import ManifestArray, ManifestGroup
-from virtualizarr.parsers import HDFParser, KerchunkJSONParser, ZarrParser
+from virtualizarr.parsers import HDFParser, ZarrParser
 from virtualizarr.registry import ObjectStoreRegistry
 from virtualizarr.writers.kerchunk import manifestgroup_to_kerchunk_refs
 from fields import ATTR, split
@@ -26,42 +24,40 @@ from fields import ATTR, split
 REGISTRY = ObjectStoreRegistry({"file://": LocalStore()})
 
 
-def parse(src) -> ManifestGroup:
+def refs_of(src):
+    """kerchunk refs of an AnnData store: a .json already is refs; .zarr/.h5ad are parsed by VirtualiZarr."""
     src = Path(src).resolve()
+    if src.suffix == ".json":
+        return json.loads(src.read_text())["refs"]
     parser = HDFParser() if src.suffix in (".h5ad", ".h5", ".hdf5") else ZarrParser()
-    return parser(url=f"file://{src}", registry=REGISTRY)._group
-
-
-def graft(tree: ManifestGroup, slot: str, key: str, node) -> ManifestGroup:
-    """`tree` with `node` added as `slot/key` (ManifestGroups are rebuilt, `.groups`/`.arrays` are copies)."""
-    sub = tree.groups[slot]  # anndata writes every slot group, even empty
-    if key in sub.arrays or key in sub.groups:
-        raise ValueError(f"{slot}.{key} already exists in the composed store")
-    attrs = dict(sub.metadata.attributes)
-    if slot in ("obs", "var"):
-        attrs["column-order"] = [*attrs["column-order"], key]
-    arr, grp = isinstance(node, ManifestArray), isinstance(node, ManifestGroup)
-    sub = ManifestGroup(arrays={**sub.arrays, **({key: node} if arr else {})},
-                        groups={**sub.groups, **({key: node} if grp else {})}, attributes=attrs)
-    return ManifestGroup(arrays=tree.arrays, groups={**tree.groups, slot: sub}, attributes=tree.metadata.attributes)
+    return manifestgroup_to_kerchunk_refs(parser(url=f"file://{src}", registry=REGISTRY)._group)["refs"]
 
 
 def virtual_compose(out, base, outputs=()):
-    tree = parse(base)
+    refs = refs_of(base)
     for o in outputs:
-        src = parse(o)
+        src = refs_of(o)
         for field in zarr.open_group(o, mode="r").attrs[ATTR]["fields"]:
             slot, key = split(field)
             if slot == "X":
                 raise NotImplementedError(f"{o}: an output X would shadow the base X")
-            tree = graft(tree, slot, key, src.groups[slot][key])
-    Path(out).write_text(json.dumps(manifestgroup_to_kerchunk_refs(tree), indent=1))
+            node = f"{slot}/{key}"
+            if f"{node}/zarr.json" in refs:
+                raise ValueError(f"{field} from {o} already exists in the composed store")
+            refs.setdefault(f"{slot}/zarr.json", src[f"{slot}/zarr.json"])  # a slot group the base lacks
+            refs |= {k: v for k, v in src.items() if k.startswith(node + "/")}
+            if slot in ("obs", "var"):
+                group = json.loads(refs[f"{slot}/zarr.json"])
+                group["attributes"]["column-order"] = [*group["attributes"]["column-order"], key]
+                refs[f"{slot}/zarr.json"] = json.dumps(group)
+    Path(out).write_text(json.dumps({"version": 1, "refs": refs}, indent=1))
     return out
 
 
 def open_refs(out):
-    """Read-only zarr store (VirtualiZarr ManifestStore) over a kerchunk reference file."""
-    return KerchunkJSONParser()(url=f"file://{Path(out).resolve()}", registry=REGISTRY)
+    """Read-only zarr store over a kerchunk reference file (fsspec's reference filesystem)."""
+    fs = fsspec.filesystem("reference", fo=str(Path(out).resolve()), remote_protocol="file", asynchronous=True)
+    return zarr.storage.FsspecStore(fs, read_only=True)
 
 
 if __name__ == "__main__":

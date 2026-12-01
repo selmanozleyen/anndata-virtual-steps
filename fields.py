@@ -3,6 +3,7 @@ import hashlib, re
 import anndata as ad, yaml, zarr
 from anndata.acc import A
 
+zarr.config.set({"array.rectilinear_chunks": True})  # VIRTUAL_CONCAT results use rectilinear chunk grids
 ATTR = "anndata_output"
 MAPS = ("obsm", "varm", "obsp", "varp", "layers", "uns")
 _T = re.compile(r"\$\{(\w+)(#\*\.)?\}")
