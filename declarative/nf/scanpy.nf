@@ -11,7 +11,7 @@ process SCANPY {
     output:
     tuple val(withWrites(meta, name, args)), path("${base}", includeInputs: true), path('outputs/*', includeInputs: true)
     script:
-    checkFields(meta, name, declaration(name, args))   // runs at task creation: nothing submitted if it fails
+    checkFields(meta, task.process, declaration(name, args))   // runs at task creation: nothing submitted if it fails
     """
     mkdir -p outputs
     python ${projectDir}/../run_scanpy.py ${projectDir}/../modules/scanpy/${name} '${groovy.json.JsonOutput.toJson(args)}' outputs/${name}.zarr ${base} ${outputs}

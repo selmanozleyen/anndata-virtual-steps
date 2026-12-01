@@ -62,13 +62,14 @@ def _resolve(entries, p):
 
 def load(meta_yml, params):
     """The `anndata:` section of a module's meta.yml, resolved with params (all must be given)."""
-    a = yaml.safe_load(open(meta_yml))["anndata"]
+    meta = yaml.safe_load(open(meta_yml))
+    a = meta["anndata"]
     declared = set(a.get("params") or [])
     if extra := set(params) - declared:
         raise ValueError(f"{meta_yml}: params {sorted(extra)} not declared under anndata.params")
     if missing := declared - set(params):
         raise ValueError(f"{meta_yml}: params must be explicit, missing {sorted(missing)}")
-    return {"params": dict(params), "rebases": bool(a.get("rebases")),
+    return {"name": meta["name"], "params": dict(params), "rebases": bool(a.get("rebases")),
             "reads": _resolve(a.get("reads"), params), "writes": _resolve(a.get("writes"), params)}
 
 
@@ -150,17 +151,17 @@ def _check(path, v, spec, shape):
         raise ValueError(f"{path}: shape {v.shape}, declared {spec['shape']}")
 
 
-def write_output(out, adata, decl, before, by, base):
+def write_output(out, adata, decl, before, base):
     """Write a step's output: the base's obs/var annotations + the declared `writes` of `adata` (after the step ran),
     as a self-sufficient zarr AnnData. Fails if the step created a field it didn't declare or skipped a non-optional
     one, on a dtype/shape mismatch, or if the step changes the shape (`rebases`: write a new base instead)."""
     writes, have = decl["writes"], fields_of(adata)
     if decl["rebases"]:
-        raise ValueError(f"{by} rebases (changes shape): write a new base, not an output")
+        raise ValueError(f"{decl['name']} rebases (changes shape): write a new base, not an output")
     undeclared = sorted(have - set(before) - set(writes))
     missing = sorted(p for p, s in writes.items() if not s.get("optional") and p not in have)
     if undeclared or missing:
-        raise ValueError(f"{by}: undeclared writes {undeclared}, declared but not written {missing}")
+        raise ValueError(f"{decl['name']}: undeclared writes {undeclared}, declared but not written {missing}")
     b = read_lazy(base)
     o = select(b, {f"{s}.{c}" for s in ("obs", "var") for c in getattr(b, s).columns}).to_memory()  # annotations only
     fields = sorted(p for p in writes if p in have)
@@ -174,7 +175,7 @@ def write_output(out, adata, decl, before, by, base):
             getattr(o, slot)[key] = v
     o.write_zarr(out)
     zarr.open_group(out, mode="r+").attrs[ATTR] = {
-        "fields": fields, "base": base_hash(adata), "by": by,
+        "fields": fields, "base": base_hash(adata),
         "semantics": {p: s["semantics"] for p, s in writes.items() if s.get("semantics")},
         "params": json.loads(json.dumps(decl["params"], default=str))}
     return out

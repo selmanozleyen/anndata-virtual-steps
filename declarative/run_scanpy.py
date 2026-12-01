@@ -3,7 +3,6 @@
 usage: run_scanpy.py MODULE_DIR PARAMS_JSON OUT.zarr BASE [OUTPUT ...]
 """
 import json, sys
-from importlib.metadata import version
 from pathlib import Path
 import scanpy as sc
 from fields import load, open_view, fields_of, write_output
@@ -23,5 +22,5 @@ if __name__ == "__main__":
     adata = open_view(base, outputs, only=decl["reads"]).to_memory()
     before = fields_of(adata)
     call(name, adata, decl)
-    write_output(out, adata, decl, before, f"scanpy.{name}@{version('scanpy')}", base)
+    write_output(out, adata, decl, before, base)
     print(out, sorted(fields_of(adata) - before))

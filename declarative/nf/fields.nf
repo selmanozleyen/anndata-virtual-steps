@@ -19,11 +19,11 @@ def entries(Map m, Map p) {             // resolved path -> spec; dropped if `wh
         .collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, v -> k }
 }
 
-def checkFields(Map meta, String name, Map d) {
+def checkFields(Map meta, String process, Map d) {
     def missing = d.reads.findAll { k, v -> !v.optional && !(k in meta.fields) }.keySet()
-    if (missing) error("scanpy/${name} on '${meta.id}' reads ${missing}, which no upstream step provides.\n  available: ${meta.fields}")
+    if (missing) error("${process} on '${meta.id}' reads ${missing}, which no upstream step provides.\n  available: ${meta.fields}")
     def clash = d.writes.findAll { k, v -> !v.overwrite && k in meta.fields }.keySet()
-    if (clash) error("scanpy/${name} on '${meta.id}' would overwrite ${clash} (not declared overwrite: true)")
+    if (clash) error("${process} on '${meta.id}' would overwrite ${clash} (not declared overwrite: true)")
 }
 
 def withWrites(Map meta, String name, Map args) {

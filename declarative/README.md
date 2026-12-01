@@ -24,8 +24,8 @@ editable dependency: `../VirtualiZarr` on branch **`anndata`**, for fixes not up
 ```bash
 uv run python ../make_data.py 2000 500 ../data/small.zarr
 uv run python check_declarations.py
-cd nf && ~/.local/bin/nextflow run main.nf                    # PCA -> NEIGHBORS -> VIRTUAL_COMPOSE -> UMAP
-~/.local/bin/nextflow run main.nf --chain miswired            # UMAP first: fails, nothing submitted
+cd nf && ~/.local/bin/nextflow run main.nf                    # SCANPY_PCA -> SCANPY_NEIGHBORS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
+~/.local/bin/nextflow run main.nf --chain miswired            # SCANPY_UMAP first: fails, nothing submitted
 ```
 
 ## Field paths = anndata accessor strings
@@ -69,13 +69,13 @@ anndata:
 
 ## Step outputs
 
-`write_output(out, adata, decl, before, by, base)`, after the step ran:
+`write_output(out, adata, decl, before, base)`, after the step ran:
 - fails on an undeclared new field (e.g. scanpy's silent fallback PCA), a missing non-optional write, a dtype/shape mismatch, or a `rebases` step
 - writes `ad.AnnData(obs=base.obs, var=base.var, + the written fields).write_zarr(out)`
-- stamps root attrs:
+- stamps root attrs (what produced it is in `params` and the Nextflow trace):
 
 ```json
-{"anndata_output": {"fields": ["obsm.umap", "uns.umap"], "base": "9c7ddd62c22bf280", "by": "scanpy.umap@1.13.0",
+{"anndata_output": {"fields": ["obsm.umap", "uns.umap"], "base": "9c7ddd62c22bf280",
   "semantics": {"obsm.umap": "embedding"}, "params": {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}}}
 ```
 
@@ -127,17 +127,17 @@ These are candidates for upstream PRs. Nothing has been pushed or forked yet.
 | task end | `write_output` | no undeclared new field, no missing write, dtype/shape, no output from a `rebases` step |
 | CI | `check_declarations.py` | 10 (function, params) cases against the real scanpy with `FutureWarning` as error, plus outputs → compose → UMAP on top |
 
-Each module emits `meta + [fields: meta.fields + WRITES]` with `base` and all outputs so far. `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so UMAP's base is the composed refs.
+Each module emits `meta + [fields: meta.fields + WRITES]` with `base` and all outputs so far. `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so SCANPY_UMAP's base is the composed refs.
 Demo output (`demo.log`):
 
 ```
-### good chain: PCA -> NEIGHBORS -> VIRTUAL_COMPOSE -> UMAP
+### good chain: SCANPY_PCA -> SCANPY_NEIGHBORS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.umap, obsp.neighbors, obsp.neighbors_distances, uns.neighbors, uns.pca, uns.source, uns.umap, var.gene_type, varm.pca]
 base: small.json
 outputs: umap.zarr
 [SUCCESS] completed=4 failed=0 cached=0
-### miswired chain: UMAP -> PCA -> NEIGHBORS
-  scanpy/umap on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
+### miswired chain: SCANPY_UMAP -> SCANPY_PCA -> SCANPY_NEIGHBORS
+  SCANPY_UMAP on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
 [FAILED] completed=0 failed=0 cached=0
 ```
 

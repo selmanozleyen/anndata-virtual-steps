@@ -3,7 +3,7 @@
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
 (sufficient), check new fields == declared writes (+ dtype/shape), check each required read is
 needed (dropping it raises or causes an undeclared write), and shape changes iff `rebases`.
-Then PCA -> NEIGHBORS as output stores, VIRTUAL_COMPOSE, and UMAP on top of the composed store.
+Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, VIRTUAL_COMPOSE, and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
 import tempfile, warnings
@@ -78,7 +78,7 @@ def step(name, params, base, outputs, out):
     decl = load(MOD / name / "meta.yml", params)
     a = open_view(base, outputs, only=decl["reads"]).to_memory()
     before = fields_of(a); call(name, a, decl)
-    return write_output(out, a, decl, before, f"scanpy.{name}", base)
+    return write_output(out, a, decl, before, base)
 
 
 def check_roundtrip(src, tmp):
@@ -104,7 +104,7 @@ def check_roundtrip(src, tmp):
     errs = []
     for f in [lambda: open_view(base, [], only=load(MOD / "umap/meta.yml", UMAP)["reads"]),     # missing fields
               lambda: open_view(f"{tmp}/other.zarr", outs),                                       # other base
-              lambda: write_output(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), "x", base),
+              lambda: write_output(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), base),
               lambda: load(MOD / "pca/meta.yml", {**PCA, "key_added": "pc"}),                     # undeclared param
               lambda: load(MOD / "pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None}),     # implicit `out`
               lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.pca.0"})]:               # not a whole field
