@@ -61,10 +61,10 @@ def _resolve(entries, p):
 
 
 def _axes(v):
-    """`subsets: obs` / `[obs, var]` -> sorted list; only obs and var."""
+    """`reindexes: obs` / `[obs, var]` -> sorted list; only obs and var."""
     axes = sorted({v} if isinstance(v, str) else set(v or ()))
     if set(axes) - {"obs", "var"}:
-        raise ValueError(f"subsets must be obs and/or var, got {v!r}")
+        raise ValueError(f"reindexes must be obs and/or var, got {v!r}")
     return axes
 
 
@@ -77,7 +77,7 @@ def load(meta_yml, params):
         raise ValueError(f"{meta_yml}: params {sorted(extra)} not declared under anndata.params")
     if missing := declared - set(params):
         raise ValueError(f"{meta_yml}: params must be explicit, missing {sorted(missing)}")
-    return {"name": meta["name"], "params": dict(params), "subsets": _axes(a.get("subsets")),
+    return {"name": meta["name"], "params": dict(params), "reindexes": _axes(a.get("reindexes")),
             "reads": _resolve(a.get("reads"), params), "writes": _resolve(a.get("writes"), params)}
 
 
@@ -162,10 +162,10 @@ def _check(path, v, spec, shape):
 def write_output(out, adata, decl, before, base):
     """Write a step's output: the base's obs/var annotations + the declared `writes` of `adata` (after the step ran),
     as a self-sufficient zarr AnnData. Fails if the step created a field it didn't declare or skipped a non-optional
-    one, on a dtype/shape mismatch, or if the step subsets obs/var (`subsets`: write a new base instead)."""
+    one, on a dtype/shape mismatch, or if the step changes the obs/var index (`reindexes`: write a new base instead)."""
     writes, have = decl["writes"], fields_of(adata)
-    if decl["subsets"]:
-        raise ValueError(f"{decl['name']} subsets {'/'.join(decl['subsets'])}: write a new base, not an output")
+    if decl["reindexes"]:
+        raise ValueError(f"{decl['name']} reindexes {'/'.join(decl['reindexes'])}: write a new base, not an output")
     undeclared = sorted(have - set(before) - set(writes))
     missing = sorted(p for p, s in writes.items() if not s.get("optional") and p not in have)
     if undeclared or missing:

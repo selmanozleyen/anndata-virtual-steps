@@ -53,7 +53,7 @@ anndata:
     "${out}": {dtype: float32, shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.pca
     "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}
     "uns.${out#*.}": {}
-  # subsets: obs       # drops cells (filter_cells; `var` for filter_genes): the result is a new base, write_output refuses
+  # reindexes: obs     # changes the obs index: drops, reorders or adds cells (filter_cells; `var` for filter_genes): new base, write_output refuses
 ```
 
 - **Every param is explicit.** A missing or undeclared param fails in Python (`load`) and Groovy (`declaration`). So field names never come from
@@ -70,7 +70,7 @@ anndata:
 ## Step outputs
 
 `write_output(out, adata, decl, before, base)`, after the step ran:
-- fails on an undeclared new field (e.g. scanpy's silent fallback PCA), a missing non-optional write, a dtype/shape mismatch, or a `subsets` step
+- fails on an undeclared new field (e.g. scanpy's silent fallback PCA), a missing non-optional write, a dtype/shape mismatch, or a `reindexes` step
 - writes `ad.AnnData(obs=base.obs, var=base.var, + the written fields).write_zarr(out)`
 - stamps root attrs (what produced it is in `params` and the Nextflow trace):
 
@@ -124,7 +124,7 @@ These are candidates for upstream PRs. Nothing has been pushed or forked yet.
 | **before submission** (task creation) | `fields.nf checkFields`, in the process `script:` block | all params explicit and declared. `meta.fields` contains every non-optional read. No write clashes with an existing field unless the field is `overwrite: true`. On failure: `completed=0 failed=0`. |
 | pipeline start | `fields.nf zarrFields(base)` | initial `meta.fields` from the base's consolidated `zarr.json`, with no job |
 | task start | `open_view(base, outputs, only=reads)` | output base hash = base hash, required reads present, recorded semantics match. The view holds **only** the declared reads. |
-| task end | `write_output` | no undeclared new field, no missing write, dtype/shape, no output from a `subsets` step |
+| task end | `write_output` | no undeclared new field, no missing write, dtype/shape, no output from a `reindexes` step |
 | CI | `check_declarations.py` | 10 (function, params) cases against the real scanpy with `FutureWarning` as error, plus outputs → compose → UMAP on top |
 
 Each module emits `meta + [fields: meta.fields + WRITES]` with `base` and all outputs so far. `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so SCANPY_UMAP's base is the composed refs.
@@ -157,7 +157,7 @@ raises an error or causes an undeclared write.
 | `tl.umap(use="obsp.neighbors", rep="obsm.pca", out="obsm.umap")` | `obsp.neighbors`, `obsm.pca` (no `uns`) | `obsm.umap` (float32, n_obs×2), `uns.umap` |
 | `pp.highly_variable_genes(n_top_genes=50, use="X", batch=None)` (seurat) | `X` | `var.highly_variable`, `var.means`, `var.dispersions`, `var.dispersions_norm`, `uns.hvg` |
 | `… batch="obs.batch"` | `X`, `obs.batch` | above + `var.highly_variable_nbatches`, `var.highly_variable_intersection` |
-| `pp.filter_cells(min_genes=45, out="obs.n_genes")` | `X` | `obs.n_genes`; **n_obs changes → `subsets: obs`** |
+| `pp.filter_cells(min_genes=45, out="obs.n_genes")` | `X` | `obs.n_genes`; **obs index changes → `reindexes: obs`** |
 
 Defaults with `out=False` (not used here) under the default `scanpy-v1` preset: `obsm.X_pca`/`varm.PCs`/`uns.pca`, `obsp.connectivities`/`obsp.distances`/
 `uns.neighbors`, `obsm.X_umap`/`uns.umap`. Under `scanpy-v2-preview` (needs `scanpy[scanpy2]`), pca and umap default to `pca` and `umap`.
