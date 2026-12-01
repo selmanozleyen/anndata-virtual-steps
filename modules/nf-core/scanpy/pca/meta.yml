@@ -1,5 +1,12 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_pca
 description: "sc.pp.pca (scanpy >= 1.13). Output: base annotations + the embedding, loadings and uns entry."
+keywords:
+  - scverse
+  - scanpy
+  - pca
+  - anndata
 tools:
   - scanpy:
       description: Single-Cell Analysis in Python
@@ -34,6 +41,10 @@ output:
         type: file
         description: File containing software versions
         pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
 anndata:
   params: [n_comps, use, mask, out]   # all required; field-valued ones are anndata accessor strings
   reads:

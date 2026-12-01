@@ -1,0 +1,19 @@
+---
+name: virtual_concat
+description: AnnData bases with the same var_names -> one AnnData concatenated along obs, as kerchunk refs (per-inner-chunk refs, re-encoded partial seams, rectilinear chunk grid).
+keywords: [anndata, virtualizarr, kerchunk, zarr, concatenation]
+input:
+  - - metas:
+        type: list
+        description: the samples' meta maps
+    - bases:
+        type: file
+        description: AnnData zarr bases (no output stores)
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: "[id: concat, fields: X/layers/obs/obsm common to all samples + var of the first]"
+      - concat.json:
+          type: file
+          description: kerchunk refs of the concatenation; the base for later steps

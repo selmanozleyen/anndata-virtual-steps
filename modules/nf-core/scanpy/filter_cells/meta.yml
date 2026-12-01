@@ -1,5 +1,13 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_filter_cells
 description: sc.pp.filter_cells (scanpy >= 1.13). Drops cells, so the output is a new base, not an output.
+keywords:
+  - scverse
+  - scanpy
+  - filter
+  - cells
+  - anndata
 tools:
   - scanpy:
       description: Single-Cell Analysis in Python
@@ -34,6 +42,10 @@ output:
         type: file
         description: File containing software versions
         pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
 anndata:
   reindexes: obs                                 # changes the obs index (drops cells): the result is a new base
   params: [min_genes, min_counts, out]

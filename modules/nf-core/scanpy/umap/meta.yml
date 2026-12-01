@@ -1,5 +1,12 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_umap
 description: sc.tl.umap (scanpy >= 1.13) on a neighbors graph.
+keywords:
+  - scverse
+  - scanpy
+  - umap
+  - anndata
 tools:
   - scanpy:
       description: Single-Cell Analysis in Python
@@ -34,6 +41,10 @@ output:
         type: file
         description: File containing software versions
         pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
 anndata:
   params: [use, rep, out]
   reads:

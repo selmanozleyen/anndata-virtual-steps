@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "anndata-virtual-steps samplesheet",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "sample": {"type": "string", "pattern": "^\\S+$", "errorMessage": "sample name without spaces", "meta": ["id"]},
+            "anndata": {"type": "string", "format": "directory-path", "exists": true, "pattern": "^\\S+\\.zarr$", "errorMessage": "AnnData zarr store"}
+        },
+        "required": ["sample", "anndata"]
+    }
+}

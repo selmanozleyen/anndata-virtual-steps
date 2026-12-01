@@ -1,5 +1,14 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: squidpy_spatial_neighbors_radius
 description: sq.gr.spatial_neighbors_radius (squidpy >= 1.8.4). Connects cells within `radius`. Keys are plain names, not accessor strings.
+keywords:
+  - scverse
+  - squidpy
+  - spatial
+  - neighbors
+  - radius
+  - anndata
 tools:
   - squidpy:
       description: Spatial Single Cell Analysis in Python
@@ -34,6 +43,10 @@ output:
         type: file
         description: File containing software versions
         pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
 anndata:
   params: [spatial_key, library_key, radius, key_added]
   reads:

@@ -12,7 +12,7 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 
 ## What can be done
 
-- Run scanpy and squidpy steps that write only their own fields. `check_declarations.py` checks every declaration against what the tool really
+- Run scanpy and squidpy steps that write only their own fields. `dev/check_declarations.py` checks every declaration against what the tool really
   reads and writes.
 - Catch a miswired pipeline (e.g. UMAP before neighbors) before any job is submitted, with the missing fields named.
 - Filter or reorder cells/genes (`reindexes`): the step rewrites base + outputs as a new base, and the pipeline continues from it.
@@ -57,9 +57,26 @@ A full module in that shape: [`modules/nf-core/scanpy/pca/`](modules/nf-core/sca
 ## Run it
 
 ```bash
-uv sync                                                  # needs ../VirtualiZarr (branch anndata) and ../anndata-rectilinear
-./demo.sh                                                # declaration check + Nextflow chains -> demo.log
+uv sync                                                                 # needs ../VirtualiZarr (branch anndata) and ../anndata-rectilinear
+nextflow run . --help
+nextflow run . --input assets/samplesheet.csv --outdir results             # the good chain
+nextflow run . --input assets/samplesheet.csv --outdir results --miswired  # UMAP first: fails before submitting anything
+dev/demo.sh                                                             # all of the above + the declaration check -> dev/demo.log
 ```
 
 The good chain: per sample `SCANPY_FILTER_CELLS` → `VIRTUAL_CONCAT` → `SCANPY_PCA` → `SCANPY_NEIGHBORS` → `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` →
-`VIRTUAL_COMPOSE` → `SCANPY_UMAP`. The miswired one starts with `SCANPY_UMAP` and stops before submitting anything.
+`VIRTUAL_COMPOSE` → `SCANPY_UMAP`. `results/` gets the composed refs and UMAP's output store.
+
+## Layout (nf-core pipeline shape)
+
+```
+main.nf, nextflow.config, nextflow_schema.json   entry, params, CLI/--help (nf-schema)
+assets/                                          samplesheet + its schema
+conf/modules.config                              ext.prefix, publishDir per process
+workflows/anndata_steps.nf                       the chain
+modules/nf-core/<tool>/<name>/                   main.nf, meta.yml (+ anndata:), environment.yml, templates/<name>.py
+modules/local/virtual_{compose,concat}/          main.nf, meta.yml
+subworkflows/local/utils_anndata/                the Groovy field checks (in nf-core: a plugin, like nf-schema)
+bin/                                             fields.py (helper the templates import), virtual_compose.py, virtual_concat.py
+dev/                                             make_data.py, check_declarations.py, demo.sh
+```

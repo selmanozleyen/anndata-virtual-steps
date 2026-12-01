@@ -1,0 +1,113 @@
+### 1. declarations vs the real scanpy/squidpy
+scanpy 1.13.0, anndata 0.14.0.dev0+ga487b81d3.d20261201
+ok scanpy/pca                     {'n_comps': 20, 'use': 'X', 'mask': None, 'out': 'obsm.pca'}
+ok scanpy/pca                     {'n_comps': 10, 'use': 'layers.counts', 'mask': 'var.highly_variable', 'out': 'obsm.pca_counts'}
+ok scanpy/neighbors               {'n_neighbors': 15, 'use': 'obsm.pca', 'out': 'obsp.neighbors'}
+ok scanpy/neighbors               {'n_neighbors': 10, 'use': 'obsm.pca', 'out': 'obsp.nn'}
+ok scanpy/umap                    {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}
+ok scanpy/umap                    {'use': 'obsp.nn', 'rep': 'obsm.pca', 'out': 'obsm.um'}
+ok scanpy/highly_variable_genes   {'n_top_genes': 50, 'use': 'X', 'batch': None}
+ok scanpy/highly_variable_genes   {'n_top_genes': 50, 'use': 'X', 'batch': 'obs.batch'}
+ok scanpy/filter_cells            {'min_genes': 45, 'min_counts': None, 'out': 'obs.n_genes'}
+ok scanpy/filter_cells            {'min_genes': None, 'min_counts': 150, 'out': 'obs.n_counts'}
+ok squidpy/spatial_neighbors_radius {'spatial_key': 'spatial', 'library_key': None, 'radius': 10.0, 'key_added': 'spatial'}
+ok squidpy/spatial_neighbors_radius {'spatial_key': 'xy', 'library_key': 'batch', 'radius': 20.0, 'key_added': 'rad'}
+errors:
+ok virtual_concat: == ad.concat, lazy across the boundary, 12 chunk refs incl. 3 re-encoded seams
+all declarations match the tools
+
+### 2. the pipeline CLI (nf-schema: --help, parameter and samplesheet validation)
+
+$ nextflow run . --help
+
+Typical pipeline command:
+
+  nextflow run . --input assets/samplesheet.csv --outdir results
+
+help message of that parameter will be printed. 
+or `--helpFull`. 
+
+Input/output options
+  --input            [string] Samplesheet with columns sample,anndata (AnnData zarr stores with the same var_names) 
+  --outdir           [string] Where results are published 
+  --publish_dir_mode [string] How results are published  (accepted: symlink, rellink, link, copy, copyNoFollow, move) [default: 
+copy] 
+
+Step options
+  --min_genes        [integer] scanpy/filter_cells: minimum genes per cell [default: 45] 
+  --n_comps          [integer] scanpy/pca: number of components [default: 30] 
+  --spatial_radius   [number]  squidpy/spatial_neighbors_radius: neighbour radius [default: 50.0] 
+  --miswired         [boolean] Demo: run UMAP first; fails before any job is submitted 
+ !! Hiding 1 param(s), use the `--showHidden` parameter to show them !!
+------------------------------------------------------
+
+
+[SUCCESS] completed=0 failed=0 cached=0
+
+$ nextflow run . --input assets/samplesheet.csv -ansi-log false
+[ERROR] ERROR ~ Validation of pipeline parameters failed!
+
+
+[FAILED] completed=0 failed=0 cached=0
+The following invalid input values have been detected:
+
+* Missing required parameter(s): outdir
+
+ -- Check script 'main.nf' at line: 15 or see '.nextflow.log' file for more details
+
+$ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
+[PIPELINE] main.nf | profile=standard
+[WORKDIR] ./work
+[PROCESS 2c/ffddfb] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS 23/5f8915] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS ca/66a7e8] ANNDATA_STEPS:VIRTUAL_CONCAT
+[PROCESS e6/1a44d7] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS 6f/98f64f] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS bf/a1c7d6] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS e7/488ea6] ANNDATA_STEPS:VIRTUAL_COMPOSE (concat)
+[PROCESS ea/9619de] ANNDATA_STEPS:SCANPY_UMAP (concat)
+
+[SUCCESS] completed=8 failed=0 cached=0
+
+$ nextflow run . --input assets/samplesheet.csv --outdir results --miswired -ansi-log false
+[PIPELINE] main.nf | profile=standard
+[WORKDIR] ./work
+[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleA)'
+
+Caused by:
+  ANNDATA_STEPS:SCANPY_UMAP on 'sampleA' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
+    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.sample, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'subworkflows/local/utils_anndata/main.nf' at line: 26
+
+
+
+
+
+[FAILED] completed=0 failed=0 cached=0
+
+### 3. what was published
+
+$ find results -maxdepth 2 -not -path */pipeline_info*
+results
+results/umap
+results/umap/concat_umap.zarr
+results/compose
+results/compose/concat_composed.json
+
+results/compose/concat_composed.json (69 kB of refs): AnnData object with n_obs × n_vars = 1766 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'sample', 'n_genes'
+    var: 'gene_type'
+    uns: 'neighbors', 'pca', 'spatial_neighbors'
+    obsm: 'spatial', 'X_umap_old', 'pca'
+    varm: 'pca'
+    obsp: 'neighbors', 'neighbors_distances', 'spatial_connectivities', 'spatial_distances'
+    layers: 'log1p', None (.X)
+
+results/umap/concat_umap.zarr (only what SCANPY_UMAP wrote, plus the base's obs/var): AnnData object with n_obs × n_vars = 1766 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'sample', 'n_genes'
+    var: 'gene_type'
+    uns: 'umap'
+    obsm: 'umap'
+
+its attrs: {'fields': ['obsm.umap', 'uns.umap'], 'base': '9ed802dcdaaa72bd', 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}
+
+composed + umap = 21 fields: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obs.n_genes', 'obs.sample', 'obsm.X_umap_old', 'obsm.pca', 'obsm.spatial', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'obsp.spatial_connectivities', 'obsp.spatial_distances', 'uns.neighbors', 'uns.pca', 'uns.spatial_neighbors', 'uns.umap', 'var.gene_type', 'varm.pca']

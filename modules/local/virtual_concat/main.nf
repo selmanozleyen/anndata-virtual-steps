@@ -1,4 +1,4 @@
-include { concatFields } from '../../../nf/fields.nf'
+include { concatFields } from '../../../subworkflows/local/utils_anndata'
 
 // Samples with the same var_names -> one AnnData concatenated along obs, as kerchunk refs (VirtualiZarr#1111 idea:
 // per-inner-chunk refs, re-encoded partial seams, rectilinear chunk grid). Takes bases only (no outputs).

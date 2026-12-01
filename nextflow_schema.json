@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/selmanozleyen/anndata-virtual-steps/nextflow_schema.json",
+    "title": "anndata-virtual-steps pipeline parameters",
+    "description": "scverse steps that write only their own AnnData fields, composed and concatenated with VirtualiZarr references",
+    "type": "object",
+    "$defs": {
+        "input_output_options": {
+            "title": "Input/output options",
+            "type": "object",
+            "required": ["input", "outdir"],
+            "properties": {
+                "input": {"type": "string", "format": "file-path", "exists": true, "schema": "assets/schema_input.json",
+                          "pattern": "^\\S+\\.csv$", "description": "Samplesheet with columns sample,anndata (AnnData zarr stores with the same var_names)", "fa_icon": "fas fa-file-csv"},
+                "outdir": {"type": "string", "format": "directory-path", "description": "Where results are published", "fa_icon": "fas fa-folder-open"},
+                "publish_dir_mode": {"type": "string", "default": "copy", "enum": ["symlink", "rellink", "link", "copy", "copyNoFollow", "move"], "description": "How results are published"}
+            }
+        },
+        "step_options": {
+            "title": "Step options",
+            "type": "object",
+            "properties": {
+                "min_genes": {"type": "integer", "default": 45, "description": "scanpy/filter_cells: minimum genes per cell"},
+                "n_comps": {"type": "integer", "default": 30, "description": "scanpy/pca: number of components"},
+                "spatial_radius": {"type": "number", "default": 50.0, "description": "squidpy/spatial_neighbors_radius: neighbour radius"},
+                "miswired": {"type": "boolean", "description": "Demo: run UMAP first; fails before any job is submitted"},
+                "help": {"type": ["boolean", "string"], "description": "Show this help (or the help of one parameter)", "hidden": true}
+            }
+        }
+    },
+    "allOf": [{"$ref": "#/$defs/input_output_options"}, {"$ref": "#/$defs/step_options"}]
+}

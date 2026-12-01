@@ -1,0 +1,22 @@
+---
+name: virtual_compose
+description: Base + output stores -> one AnnData as a kerchunk reference file (VirtualiZarr). No data is copied.
+keywords: [anndata, virtualizarr, kerchunk, zarr]
+input:
+  - - meta:
+        type: map
+        description: sample id and `fields`
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad or kerchunk refs .json)
+    - outputs:
+        type: file
+        description: output stores written for this base (`anndata_output` attrs)
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: unchanged
+      - "*.json":
+          type: file
+          description: kerchunk refs of base + outputs; the base for later steps. Valid while the referenced files exist.

@@ -1,5 +1,14 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_highly_variable_genes
 description: sc.pp.highly_variable_genes (scanpy >= 1.13), flavor seurat (other flavors write other columns).
+keywords:
+  - scverse
+  - scanpy
+  - highly
+  - variable
+  - genes
+  - anndata
 tools:
   - scanpy:
       description: Single-Cell Analysis in Python
@@ -34,6 +43,10 @@ output:
         type: file
         description: File containing software versions
         pattern: "versions.yml"
+authors:
+  - "@selmanozleyen"
+maintainers:
+  - "@selmanozleyen"
 anndata:
   params: [n_top_genes, use, batch]
   reads:

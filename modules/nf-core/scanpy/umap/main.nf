@@ -1,8 +1,10 @@
-include { declaration; checkFields; withWrites } from '../../../../nf/fields.nf'   // in nf-core: a plugin, like nf-schema
+include { declaration; checkFields; withWrites } from '../../../../subworkflows/local/utils_anndata'   // in nf-core: a plugin, like nf-schema
 
 process SCANPY_UMAP {
     tag "${meta.id}"
     label 'process_medium'
+
+    conda "${moduleDir}/environment.yml"
 
     input:
     tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')   // base AnnData + earlier steps' output stores

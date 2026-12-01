@@ -7,7 +7,8 @@ Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, SCANPY_FILTER_CELLS rewrit
 and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
-import tempfile, warnings
+import sys, tempfile, warnings
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "bin"))
 from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc

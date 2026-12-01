@@ -5,9 +5,10 @@ usage: run_step.py MODULE PARAMS_JSON OUT.zarr BASE [OUTPUT ...]    (MODULE: sca
 """
 import importlib, json, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 from fields import load, open_view, fields_of, write_base, write_output
 
-MODULES = Path(__file__).resolve().parent / "modules/nf-core"
+MODULES = Path(__file__).resolve().parents[1] / "modules/nf-core"
 FUNCS = {"scanpy/pca": "scanpy.pp.pca", "scanpy/neighbors": "scanpy.pp.neighbors", "scanpy/umap": "scanpy.tl.umap",
          "scanpy/highly_variable_genes": "scanpy.pp.highly_variable_genes", "scanpy/filter_cells": "scanpy.pp.filter_cells",
          "squidpy/spatial_neighbors_radius": "squidpy.gr.spatial_neighbors_radius"}
