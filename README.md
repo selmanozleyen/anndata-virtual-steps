@@ -18,7 +18,7 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
 - Compose base + outputs into one AnnData (`VIRTUAL_COMPOSE`) and keep running steps on top of it.
 - Concatenate samples along obs without copying (`VIRTUAL_CONCAT`).
 
-## Conventions nf-core would need to adopt
+## What's different than nf-core:
 
 1. **An `anndata:` section in each scverse module's `meta.yml`.** Fields are anndata accessor strings (`X`, `layers.counts`, `obs.batch`,
    `obsm.pca`, `uns.<key>`), templated by the module's params:
@@ -32,7 +32,7 @@ Each step (nf-core scverse module) states which AnnData fields it **reads** and 
        "${out}": {shape: [n_obs, "${n_comps}"]}
        "varm.${out#*.}": {}                 # ${p#*.} = the key of a field-valued param
        "uns.${out#*.}": {}
-     # reindexes: obs                       # filtering/reordering: writes a new base
+     # reindexes: obs                       # filtering/reordering: every non-reindexed anndata can be composed on non overlapping fields in consequitive steps.
    ```
 2. **Every naming param is explicit** (`use`, `out`, …, e.g. via `ext.args`), so field names never come from tool defaults. Default names follow
    scanpy's v2 preset: `obsm.pca`, `obsm.umap`, `obsp.neighbors`.
