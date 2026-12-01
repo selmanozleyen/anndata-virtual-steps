@@ -6,10 +6,10 @@ anndata:
     "${use}": {}
     "${batch}": {}  # e.g. obs.batch; null = no batches
   writes:                                        # `out` here is only a bool, so the names are fixed
-    var.highly_variable: {dtype: bool}
-    var.means: {dtype: float64}
-    var.dispersions: {dtype: float64}
-    var.dispersions_norm: {dtype: float32}
-    var.highly_variable_nbatches: {dtype: int64, when: batch}
-    var.highly_variable_intersection: {dtype: bool, when: batch}
+    var.highly_variable: {}
+    var.means: {}
+    var.dispersions: {}
+    var.dispersions_norm: {}
+    var.highly_variable_nbatches: {when: batch}
+    var.highly_variable_intersection: {when: batch}
     uns.hvg: {}

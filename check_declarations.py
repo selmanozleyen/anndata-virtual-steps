@@ -1,7 +1,7 @@
 """Fails if a module's declared reads/writes stop matching what the tool (scanpy, squidpy) actually does.
 
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
-(sufficient), check new fields == declared writes (+ dtype/shape), check each required read is
+(sufficient), check new fields == declared writes (+ shape), check each required read is
 needed (dropping it raises or causes an undeclared write), and obs_names/var_names change iff `reindexes` says so.
 Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, VIRTUAL_COMPOSE, and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py

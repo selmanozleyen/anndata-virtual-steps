@@ -6,6 +6,6 @@ anndata:
     "obsm.${spatial_key}": {}  # e.g. spatial
     "obs.${library_key}": {}  # e.g. library_id; null = one library
   writes:
-    "obsp.${key_added}_connectivities": {dtype: float32, shape: [n_obs, n_obs]}
-    "obsp.${key_added}_distances": {dtype: float64, shape: [n_obs, n_obs]}
+    "obsp.${key_added}_connectivities": {shape: [n_obs, n_obs]}
+    "obsp.${key_added}_distances": {shape: [n_obs, n_obs]}
     "uns.${key_added}_neighbors": {}

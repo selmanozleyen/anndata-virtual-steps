@@ -5,6 +5,6 @@ anndata:
   reads:
     "${use}": {}  # e.g. obsm.pca
   writes:
-    "${out}": {dtype: float32, shape: [n_obs, n_obs]}               # connectivities, e.g. obsp.neighbors
-    "${out}_distances": {dtype: float64, shape: [n_obs, n_obs]}
+    "${out}": {shape: [n_obs, n_obs]}               # connectivities, e.g. obsp.neighbors
+    "${out}_distances": {shape: [n_obs, n_obs]}
     "uns.${out#*.}": {}

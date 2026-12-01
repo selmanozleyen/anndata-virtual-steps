@@ -129,15 +129,13 @@ def open_view(base, outputs=(), only=None):
 
 def _check(path, v, spec, shape):
     dims = {"n_obs": shape[0], "n_vars": shape[1]}
-    if "dtype" in spec and str(getattr(v, "dtype", None)) != spec["dtype"]:
-        raise TypeError(f"{path}: dtype {getattr(v, 'dtype', type(v).__name__)}, declared {spec['dtype']}")
     if "shape" in spec and tuple(v.shape) != tuple(dims.get(d, d) for d in spec["shape"]):
         raise ValueError(f"{path}: shape {v.shape}, declared {spec['shape']}")
 
 
 def write_output(out, adata, decl, before, base):
     """Write a step's output: the base's obs/var + the declared `writes` of `adata` (after the step ran), as a
-    self-sufficient zarr AnnData. Fails on an undeclared new field, a declared field not written, or a dtype/shape
+    self-sufficient zarr AnnData. Fails on an undeclared new field, a declared field not written, or a shape
     mismatch."""
     writes, have = decl["writes"], fields_of(adata)
     undeclared = sorted(have - set(before) - set(writes))

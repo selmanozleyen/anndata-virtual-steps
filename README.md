@@ -52,7 +52,7 @@ anndata:
     "${use}": {}                      # e.g. X, layers.log1p
     "${mask}": {}                     # e.g. var.highly_variable; dropped when mask is null
   writes:
-    "${out}": {dtype: float32, shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.pca
+    "${out}": {shape: [n_obs, "${n_comps}"], semantics: embedding}   # e.g. obsm.pca
     "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}
     "uns.${out#*.}": {}
   # reindexes: obs                    # changes the obs index (drops, reorders or adds cells): the result is a new base, refused as a step
@@ -62,7 +62,7 @@ anndata:
   tool defaults or presets.
 - **Templates**, same in Python and Groovy: `${p}` is the value (the entry is dropped if p is null); `${p#*.}` is the key of a field-valued p
   (`obsm.pca` → `pca`), needed because scanpy names secondary outputs after the primary one.
-- **Write options:** `dtype`, `shape` (ints, `n_obs`, `n_vars`, `"${param}"`), `semantics` (recorded in the output's attrs, not checked yet), and
+- **Write options:** `shape` (ints, `n_obs`, `n_vars`, `"${param}"`), `semantics` (recorded in the output's attrs, not checked yet), and
   `when: <param>` (keep the entry only if the param is set). Reads take no options.
 - **Tool params as they are:** scanpy ≥ 1.13 takes accessor strings (`out: obsm.pca`), so the template is `"${out}"`; squidpy still takes plain keys
   (`spatial_key: spatial`, `key_added: spatial`), so its declaration builds the field: `"obsm.${spatial_key}"`, `"obsp.${key_added}_connectivities"`.
@@ -72,7 +72,7 @@ anndata:
 ## Step outputs
 
 `write_output(out, adata, decl, before, base)`, after the step ran:
-- fails on an undeclared new field (e.g. scanpy's silent fallback PCA), a declared field not written, or a dtype/shape mismatch
+- fails on an undeclared new field (e.g. scanpy's silent fallback PCA), a declared field not written, or a shape mismatch
 - writes `ad.AnnData(obs=base.obs, var=base.var, + the written fields).write_zarr(out)`
 - stamps root attrs (what produced it is in `params` and the Nextflow trace):
 
@@ -108,7 +108,7 @@ files. To publish something self-contained, materialize it: `ad.read_zarr(open_r
 | **before submission** (task creation) | `fields.nf checkFields`, in the process `script:` block | params explicit and declared; `meta.fields` contains every read; no write clashes with an existing field; no `reindexes` step. On failure: `completed=0 failed=0`. |
 | pipeline start | `fields.nf zarrFields(base)` | initial `meta.fields` from the base's consolidated `zarr.json`, with no job |
 | task start | `run_step.step` → `open_view(base, outputs, only=reads)` | no `reindexes` step; output base hash = base hash; required reads present. The view holds **only** the declared reads. |
-| task end | `write_output` | no undeclared new field, no missing write, dtype/shape |
+| task end | `write_output` | no undeclared new field, no missing write, shape |
 | `demo.sh` | `check_declarations.py` | 12 (module, params) cases against the real scanpy and squidpy with `FutureWarning` as error, plus outputs → compose → UMAP on top |
 
 Each module emits `[meta + [fields: meta.fields + WRITES], base, outputs so far]`; `VIRTUAL_COMPOSE` emits `[meta, small.json, []]`, so SCANPY_UMAP's
@@ -127,7 +127,8 @@ inside the task.
 
 `check_declarations.py` runs each function on an AnnData holding only the declared reads and diffs the fields; the `meta.yml` files and the first
 part of `demo.log` are the result. Facts not visible there:
-- scanpy: umap with explicit `use`/`rep` reads no `uns`; `varm.<k>` (loadings) has the input matrix's dtype, so it declares none.
+- scanpy: umap with explicit `use`/`rep` reads no `uns`. dtypes are not declared: they come from the tools (pca's own `dtype` default, the
+  input matrix for loadings) and nothing downstream reads them.
 - squidpy 1.8.4: `gr.spatial_neighbors` is deprecated (removed in 1.9) for `spatial_neighbors_knn` / `_radius` / `_delaunay` / `_grid`, which the
   `FutureWarning` check caught. `spatial_neighbors_knn` writes `obsp.<key_added>_connectivities` (float32), `obsp.<key_added>_distances` (float64)
   and `uns.<key_added>_neighbors`, and reads `obs.<library_key>` when set. Importing squidpy itself raises a scanpy `FutureWarning`
