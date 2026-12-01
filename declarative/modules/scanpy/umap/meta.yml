@@ -3,8 +3,8 @@ description: sc.tl.umap (scanpy >= 1.13) on a neighbors graph.
 anndata:
   params: [use, rep, out]
   reads:
-    "${use}": {}                                 # connectivities, e.g. obsp.neighbors
-    "${rep}": {semantics: embedding}             # e.g. obsm.pca
+    "${use}": {}  # connectivities, e.g. obsp.neighbors
+    "${rep}": {}  # e.g. obsm.pca
   writes:
     "${out}": {dtype: float32, shape: [n_obs, 2], semantics: embedding}   # e.g. obsm.umap (scanpy v2 preset name)
     "uns.${out#*.}": {}

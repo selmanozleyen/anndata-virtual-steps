@@ -1,9 +1,9 @@
-// Groovy side of ../fields.py: resolve a module's meta.yml declaration and check meta.fields.
+// Groovy side of ../fields.py: resolve a module's meta.yml declaration and check meta.fields before submission.
 
-def resolve(String s, Map p) {          // ${p} (null if p is null), ${p#*.} (value without its slot)
-    def refs = (s =~ /\$\{(\w+)(#\*\.)?\}/).collect { it[1] }
-    if (refs.any { p[it] == null }) return null
-    return s.replaceAll(/\$\{(\w+)(#\*\.)?\}/) { all, name, strip -> strip ? p[name].toString().tokenize('.').drop(1).join('.') : p[name].toString() }
+def resolve(String s, Map p) {          // ${p} (null if p is null), ${p#*.} (the key of a field-valued p)
+    def tmpl = /\$\{(\w+)(#\*\.)?\}/
+    if ((s =~ tmpl).collect { m -> m[1] }.any { name -> p[name] == null }) return null
+    return s.replaceAll(tmpl) { _all, name, strip -> strip ? p[name].toString().tokenize('.').drop(1).join('.') : p[name].toString() }
 }
 
 def declaration(String name, Map args) {    // all declared params must be passed explicitly
@@ -14,29 +14,30 @@ def declaration(String name, Map args) {    // all declared params must be passe
     return [reads: entries(a.reads, args), writes: entries(a.writes, args), reindexes: a.reindexes ?: []]
 }
 
-def entries(Map m, Map p) {             // resolved path -> spec; dropped if `when` param or a referenced param is null
-    (m ?: [:]).findAll { k, v -> !(v?.when) || p[v.when] != null }
-        .collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, v -> k }
+def entries(Map m, Map p) {             // resolved field -> spec; dropped if its `when` param or a referenced param is null
+    (m ?: [:]).findAll { _k, v -> !(v?.when) || p[v.when] != null }
+        .collectEntries { k, v -> [resolve(k, p), v ?: [:]] }.findAll { k, _v -> k }
 }
 
 def checkFields(Map meta, String process, Map d) {
-    def missing = d.reads.findAll { k, v -> !v.optional && !(k in meta.fields) }.keySet()
+    if (d.reindexes) error("${process} reindexes ${d.reindexes}: its result is a new base, not an output")
+    def missing = d.reads.keySet().findAll { k -> !(k in meta.fields) }
     if (missing) error("${process} on '${meta.id}' reads ${missing}, which no upstream step provides.\n  available: ${meta.fields}")
-    def clash = d.writes.findAll { k, v -> !v.overwrite && k in meta.fields }.keySet()
-    if (clash) error("${process} on '${meta.id}' would overwrite ${clash} (not declared overwrite: true)")
+    def clash = d.writes.keySet().findAll { k -> k in meta.fields }
+    if (clash) error("${process} on '${meta.id}' would overwrite ${clash}")
 }
 
 def withWrites(Map meta, String name, Map args) {
-    (meta + [fields: (meta.fields + declaration(name, args).writes.keySet()).unique().sort()])
+    meta + [fields: (meta.fields + declaration(name, args).writes.keySet()).unique().sort()]
 }
 
 def zarrFields(base) {                  // field list of a zarr AnnData from its consolidated root zarr.json
-    def m = new groovy.json.JsonSlurper().parse(base.resolve('zarr.json').toFile()).consolidated_metadata.metadata
+    def m = new groovy.json.JsonSlurper().parseText(base.resolve('zarr.json').text).consolidated_metadata.metadata
     def f = m.containsKey('X') ? ['X'] : []
-    ['obs', 'var'].each { s -> f += m[s].attributes['column-order'].collect { "${s}.${it}".toString() } }
+    ['obs', 'var'].each { s -> f += m[s].attributes['column-order'].collect { c -> "${s}.${c}".toString() } }
     m.keySet().each { k ->
-        def (s, rest) = [k.tokenize('/')[0], k.tokenize('/').drop(1)]
-        if (s in ['obsm', 'varm', 'obsp', 'varp', 'layers', 'uns'] && rest.size() == 1) f << "${s}.${rest[0]}".toString()
+        def parts = k.tokenize('/')
+        if (parts.size() == 2 && parts[0] in ['obsm', 'varm', 'obsp', 'varp', 'layers', 'uns']) f << parts.join('.')
     }
     return f.sort()
 }

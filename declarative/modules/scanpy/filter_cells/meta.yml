@@ -4,6 +4,6 @@ anndata:
   reindexes: obs                                 # changes the obs index (drops cells): the result is a new base
   params: [min_genes, min_counts, out]
   reads:
-    X: {semantics: raw_counts}
+    X: {}
   writes:
-    "${out}": {}                                 # per-cell gene or count numbers, e.g. obs.n_genes
+    "${out}": {}  # per-cell gene or count numbers, e.g. obs.n_genes

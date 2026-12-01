@@ -11,12 +11,11 @@ from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
 from fields import load, select, fields_of, get, write_output, open_view, base_hash, read_lazy, _check
-from run_scanpy import call
+from run_scanpy import FUNCS, MODULES as MOD, step
 from virtual_compose import virtual_compose
 
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("error", category=FutureWarning)  # no deprecated scanpy API (attributed to the caller, so no module= filter)
-MOD = Path(__file__).parent / "modules/scanpy"
 PCA = {"n_comps": 20, "use": "X", "mask": None, "out": "obsm.pca"}  # scanpy v2-preset names
 NEIGHBORS = {"n_neighbors": 15, "use": "obsm.pca", "out": "obsp.neighbors"}
 UMAP = {"use": "obsp.neighbors", "rep": "obsm.pca", "out": "obsm.umap"}
@@ -53,7 +52,7 @@ def full():
 def run(name, decl, a, paths):
     a = select(a, paths).copy()
     before = fields_of(a)
-    call(name, a, decl)
+    FUNCS[name](a, **decl["params"])
     return a, fields_of(a) - before
 
 
@@ -73,13 +72,6 @@ def check_case(name, params, src):
             continue
         assert new - set(writes), f"{name} {params}: ran fine without declared read {r}"
     print(f"ok {name:22} {params}\n   reads  {sorted(reads)}\n   writes {sorted(writes)}")
-
-
-def step(name, params, base, outputs, out):
-    decl = load(MOD / name / "meta.yml", params)
-    a = open_view(base, outputs, only=decl["reads"]).to_memory()
-    before = fields_of(a); call(name, a, decl)
-    return write_output(out, a, decl, before, base)
 
 
 def check_roundtrip(src, tmp):
@@ -102,19 +94,23 @@ def check_roundtrip(src, tmp):
     m = open_view(vc, [u])[:50].to_memory()
     assert m.obsm["umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,) and "obsp.neighbors" in fields_of(m)
     assert fields_of(ad.read_zarr(u)) == {"obs.batch", "obsm.umap", "uns.umap"}
-    errs = []
-    for f in [lambda: open_view(base, [], only=load(MOD / "umap/meta.yml", UMAP)["reads"]),     # missing fields
-              lambda: open_view(f"{tmp}/other.zarr", outs),                                       # other base
-              lambda: write_output(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), base),
-              lambda: load(MOD / "pca/meta.yml", {**PCA, "key_added": "pc"}),                     # undeclared param
-              lambda: load(MOD / "pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None}),     # implicit `out`
-              lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.pca.0"})]:               # not a whole field
+    print("errors:")
+    for want, f in [
+        (KeyError, lambda: open_view(base, [], only=load(MOD / "umap/meta.yml", UMAP)["reads"])),  # missing fields
+        (ValueError, lambda: open_view(f"{tmp}/other.zarr", outs)),                                 # other base
+        (ValueError, lambda: write_output(f"{tmp}/x.zarr", m, {**load(MOD / "pca/meta.yml", PCA), "writes": {}}, set(), base)),
+        (ValueError, lambda: load(MOD / "pca/meta.yml", {**PCA, "key_added": "pc"})),               # undeclared param
+        (ValueError, lambda: load(MOD / "pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None})),  # implicit `out`
+        (ValueError, lambda: load(MOD / "pca/meta.yml", {**PCA, "out": "obsm.pca.0"})),             # not a whole field
+        (ValueError, lambda: step("filter_cells", {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"},
+                                  base, [], f"{tmp}/fc.zarr")),                                     # reindexes: refused
+    ]:
         try:
-            f(); errs.append(None)
-        except Exception as e:
-            errs.append(f"{type(e).__name__}: {e}")
-    print("errors:", *errs, sep="\n   ")
-    assert None not in errs
+            f()
+        except want as e:
+            print(f"   {type(e).__name__}: {e}")
+        else:
+            raise AssertionError(f"expected {want.__name__}")
 
 
 

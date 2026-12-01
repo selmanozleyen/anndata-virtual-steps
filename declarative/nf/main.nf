@@ -6,7 +6,7 @@ process VIRTUAL_COMPOSE {
     tag "${meta.id}"
     input: tuple val(meta), path(base), path(outputs, stageAs: 'outputs/*')
     output: tuple val(meta), path("${meta.id}.json"), val([])
-    script: "python ${projectDir}/../virtual_compose.py ${meta.id}.json ${base} ${outputs}"
+    script: "virtual_compose.py ${meta.id}.json ${base} ${outputs}"
 }
 
 workflow {
@@ -18,5 +18,5 @@ workflow {
         out = SCANPY_UMAP(VIRTUAL_COMPOSE(SCANPY_NEIGHBORS(SCANPY_PCA(base, 'pca', pca), 'neighbors', neighbors)), 'umap', umap)
     else
         out = SCANPY_NEIGHBORS(SCANPY_PCA(SCANPY_UMAP(base, 'umap', umap), 'pca', pca), 'neighbors', neighbors)
-    out.view { meta, b, outputs -> "fields: ${meta.fields}\nbase: ${b.name}\noutputs: ${outputs instanceof List ? outputs*.name : outputs.name}" }
+    out.view { meta, b, outputs -> "fields: ${meta.fields}\nbase: ${b.name}\noutputs: ${outputs*.name}" }
 }

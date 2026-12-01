@@ -1,9 +1,10 @@
+#!/usr/bin/env python
 """VIRTUAL_COMPOSE: base + step outputs -> one AnnData as a kerchunk reference file. No data is copied.
 
 VirtualiZarr's parsers turn the base (.zarr or .h5ad) and each output into chunk manifests (file, offset, length).
 Each output's fields (attrs["anndata_output"]["fields"], not its copy of the base annotations) are grafted into the
 base's tree, and the tree is written as Zarr-v3 kerchunk refs: one readable JSON mapping every zarr key to its
-metadata or [file, offset, length]. `read(out)` opens it as a zarr store (KerchunkJSONParser -> ManifestStore), so
+metadata or [file, offset, length]. `open_refs(out)` opens it as a zarr store (KerchunkJSONParser -> ManifestStore), so
 `ad.read_zarr` / `read_lazy` work, and it can be the base of further steps (same base hash).
 Valid only while the referenced files exist and are unchanged (kerchunk refs don't check that).
 
@@ -58,7 +59,7 @@ def virtual_compose(out, base, outputs=()):
     return out
 
 
-def read(out):
+def open_refs(out):
     """Read-only zarr store (VirtualiZarr ManifestStore) over a kerchunk reference file."""
     return KerchunkJSONParser()(url=f"file://{Path(out).resolve()}", registry=REGISTRY)
 

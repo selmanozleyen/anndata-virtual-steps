@@ -32,33 +32,34 @@ ok filter_cells           {'min_genes': None, 'min_counts': 150, 'out': 'obs.n_c
    writes ['obs.n_counts']
 errors:
    KeyError: "required fields missing from $TMP/base.zarr + 0 outputs: ['obsp.neighbors', 'obsm.pca']"
-   ValueError: output $TMP/pca.zarr was written for base 8ea477a87af940f8, this base is 1a2b2565946d76a6 ($TMP/other.zarr)
+   ValueError: output $TMP/pca.zarr was written for base 53d01213ae0492e0, this base is bcbe20e505bec61e ($TMP/other.zarr)
    ValueError: scanpy_pca: undeclared writes ['X', 'layers.counts', 'obs.batch', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.umap', 'varm.pca'], declared but not written []
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params ['key_added'] not declared under anndata.params
    ValueError: /Users/selman/projects/zarr-overlay-demo/declarative/modules/scanpy/pca/meta.yml: params must be explicit, missing ['out']
    ValueError: 'obsm.pca.0' is part of an array (['obsm', 'pca', 0]), not a whole field
+   ValueError: scanpy_filter_cells reindexes obs: its result is a new base, not an output
 all declarations match scanpy
 ### good chain: SCANPY_PCA -> SCANPY_NEIGHBORS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/declarative/nf/work
-[PROCESS fd/a44f28] SCANPY_PCA (pca small)
-[PROCESS 09/aa20a1] SCANPY_NEIGHBORS (neighbors small)
-[PROCESS a8/69f040] VIRTUAL_COMPOSE (small)
-[PROCESS 1d/dabb0b] SCANPY_UMAP (umap small)
+[PROCESS ba/06404b] SCANPY_PCA (pca small)
+[PROCESS b5/92e820] SCANPY_NEIGHBORS (neighbors small)
+[PROCESS 9a/f6dc0c] VIRTUAL_COMPOSE (small)
+[PROCESS 70/f4b10a] SCANPY_UMAP (umap small)
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.umap, obsp.neighbors, obsp.neighbors_distances, uns.neighbors, uns.pca, uns.source, uns.umap, var.gene_type, varm.pca]
 base: small.json
-outputs: umap.zarr
+outputs: [scanpy_umap.zarr]
 [SUCCESS] completed=4 failed=0 cached=0
 ### miswired chain: SCANPY_UMAP -> SCANPY_PCA -> SCANPY_NEIGHBORS
   SCANPY_UMAP on 'small' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
-    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, uns.source, var.gene_type] -- Check script 'fields.nf' at line: 24
+    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, uns.source, var.gene_type] -- Check script 'fields.nf' at line: 25
 [FAILED] completed=0 failed=0 cached=0
 ### result of the good chain: composed refs (base + pca + neighbors) + SCANPY_UMAP's output on top
 VIRTUAL_COMPOSE wrote 37 kB of kerchunk refs
 composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_umap_old', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.umap', 'var.gene_type', 'varm.pca']
 umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 2000 × 500
-    obs: 'batch', 'n_counts', 'cell_type'
+    obs: 'cell_type', 'batch', 'n_counts'
     var: 'gene_type'
     uns: 'umap'
     obsm: 'umap'
-{'fields': ['obsm.umap', 'uns.umap'], 'base': '9c7ddd62c22bf280', 'semantics': {'obsm.umap': 'embedding'}, 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}
+{'fields': ['obsm.umap', 'uns.umap'], 'base': '2eda129f5a47738b', 'semantics': {'obsm.umap': 'embedding'}, 'params': {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}}

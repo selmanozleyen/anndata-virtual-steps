@@ -3,8 +3,8 @@ description: sc.pp.highly_variable_genes (scanpy >= 1.13), flavor seurat (other 
 anndata:
   params: [n_top_genes, use, batch]
   reads:
-    "${use}": {semantics: log_normalized}
-    "${batch}": {}                               # e.g. obs.batch; null = no batches
+    "${use}": {}
+    "${batch}": {}  # e.g. obs.batch; null = no batches
   writes:                                        # `out` here is only a bool, so the names are fixed
     var.highly_variable: {dtype: bool}
     var.means: {dtype: float64}
