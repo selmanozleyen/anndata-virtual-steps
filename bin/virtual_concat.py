@@ -8,7 +8,7 @@ the per-chunk lengths with a Zarr rectilinear chunk grid. No source is rewritten
   obs columns present in every source (categoricals with differing categories are merged and inlined)
 - from the first source: var (all var_names must match)
 - dropped: uns, obsp, varm, varp (per source; not meaningful after concatenation)
-Readers need `zarr.config["array.rectilinear_chunks"] = True` (fields.py sets it).
+Readers need `zarr.config["array.rectilinear_chunks"] = True` (anndata_fields.open_refs sets it).
 
 usage: virtual_concat.py OUT.json SOURCE.zarr [SOURCE.zarr ...]
 """

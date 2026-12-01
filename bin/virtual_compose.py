@@ -5,7 +5,7 @@ The base (.zarr or .h5ad) and each output are turned into Zarr-v3 kerchunk refs 
 `manifestgroup_to_kerchunk_refs`; a base that is already refs (.json, e.g. a VIRTUAL_CONCAT result) is used as is.
 From each output only its fields (attrs["anndata_output"]["fields"]) are added, obs/var columns appended to
 column-order. The result is one readable JSON mapping every zarr key to its metadata or [file, offset, length];
-`open_refs(out)` opens it for ad.read_zarr / read_lazy, and it can be the base of further steps (same base hash).
+`anndata_fields.open_refs(out)` opens it for ad.read_zarr / read_lazy, and it can be the base of further steps (same base hash).
 Valid only while the referenced files exist and are unchanged (kerchunk refs don't check that).
 
 Needs our VirtualiZarr branch (~/projects/VirtualiZarr, branch `anndata`) for the xarray-free writer and #1142.
@@ -14,12 +14,12 @@ usage: virtual_compose.py OUT.json BASE [OUTPUT ...]
 """
 import json, sys
 from pathlib import Path
-import fsspec, zarr
+import zarr
 from obstore.store import LocalStore
 from virtualizarr.parsers import HDFParser, ZarrParser
 from virtualizarr.registry import ObjectStoreRegistry
 from virtualizarr.writers.kerchunk import manifestgroup_to_kerchunk_refs
-from fields import ATTR, split
+from anndata_fields import ATTR, X, field
 
 REGISTRY = ObjectStoreRegistry({"file://": LocalStore()})
 
@@ -30,20 +30,20 @@ def refs_of(src):
     if src.suffix == ".json":
         return json.loads(src.read_text())["refs"]
     parser = HDFParser() if src.suffix in (".h5ad", ".h5", ".hdf5") else ZarrParser()
-    return manifestgroup_to_kerchunk_refs(parser(url=f"file://{src}", registry=REGISTRY)._group)["refs"]
+    return manifestgroup_to_kerchunk_refs(parser(url=f"file://{src}", registry=REGISTRY).group)["refs"]
 
 
 def virtual_compose(out, base, outputs=()):
     refs = refs_of(base)
     for o in outputs:
         src = refs_of(o)
-        for field in zarr.open_group(o, mode="r").attrs[ATTR]["fields"]:
-            slot, key = split(field)
-            if slot == "X":
+        for f in zarr.open_group(o, mode="r").attrs[ATTR]["fields"]:
+            slot, key = field(f)
+            if (slot, key) == X:
                 raise NotImplementedError(f"{o}: an output X would shadow the base X")
             node = f"{slot}/{key}"
             if f"{node}/zarr.json" in refs:
-                raise ValueError(f"{field} from {o} already exists in the composed store")
+                raise ValueError(f"{f} from {o} already exists in the composed store")
             refs.setdefault(f"{slot}/zarr.json", src[f"{slot}/zarr.json"])  # a slot group the base lacks
             refs |= {k: v for k, v in src.items() if k.startswith(node + "/")}
             if slot in ("obs", "var"):
@@ -52,12 +52,6 @@ def virtual_compose(out, base, outputs=()):
                 refs[f"{slot}/zarr.json"] = json.dumps(group)
     Path(out).write_text(json.dumps({"version": 1, "refs": refs}, indent=1))
     return out
-
-
-def open_refs(out):
-    """Read-only zarr store over a kerchunk reference file (fsspec's reference filesystem)."""
-    fs = fsspec.filesystem("reference", fo=str(Path(out).resolve()), remote_protocol="file", asynchronous=True)
-    return zarr.storage.FsspecStore(fs, read_only=True)
 
 
 if __name__ == "__main__":

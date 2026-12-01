@@ -7,4 +7,4 @@ dependencies:
   - conda-forge::python=3.13
   - conda-forge::squidpy=1.8.4
   - conda-forge::pyyaml=6.0.2
-  # + the anndata fields helper (bin/fields.py here), once it has a package home
+  # + anndata-fields (src/anndata_fields here: the helper the templates import), once it is published

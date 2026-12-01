@@ -16,7 +16,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
     - base:
         type: file
         description: AnnData base (zarr, h5ad, or kerchunk refs .json)
@@ -46,11 +46,11 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  params: [n_comps, use, mask, out]   # all required; field-valued ones are anndata accessor strings
+  params: [n_comps, use, mask, out]        # all required; field ids are anndata.acc JSON lists
   reads:
-    "${use}": {}  # e.g. X, layers.log1p
-    "${mask}": {}  # e.g. var.highly_variable; null = all genes
+    - field: ${use}                        # e.g. [layers, null] (X), [layers, log1p]
+    - field: ${mask}                       # e.g. [var, highly_variable]; null = all genes
   writes:
-    "${out}": {shape: [n_obs, "${n_comps}"]}   # e.g. obsm.pca (scanpy v2 preset name)
-    "varm.${out#*.}": {shape: [n_vars, "${n_comps}"]}
-    "uns.${out#*.}": {}
+    - {field: "${out}", shape: [n_obs, "${n_comps}"]}                # e.g. [obsm, pca] (scanpy v2 preset name)
+    - {field: [varm, "${out[1]}"], shape: [n_vars, "${n_comps}"]}   # ${p[i]}: element i of a field-valued param
+    - field: [uns, "${out[1]}"]

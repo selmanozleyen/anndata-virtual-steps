@@ -18,7 +18,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
     - base:
         type: file
         description: AnnData base (zarr, h5ad, or kerchunk refs .json)
@@ -48,11 +48,11 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  params: [spatial_key, library_key, radius, key_added]
+  params: [spatial_key, library_key, radius, key_added]   # squidpy takes keys, not fields
   reads:
-    "obsm.${spatial_key}": {}  # e.g. spatial
-    "obs.${library_key}": {}  # e.g. library_id; null = one library
+    - field: [obsm, "${spatial_key}"]      # e.g. spatial
+    - field: [obs, "${library_key}"]       # e.g. library_id; null = one library
   writes:
-    "obsp.${key_added}_connectivities": {shape: [n_obs, n_obs]}
-    "obsp.${key_added}_distances": {shape: [n_obs, n_obs]}
-    "uns.${key_added}_neighbors": {}
+    - {field: [obsp, "${key_added}_connectivities"], shape: [n_obs, n_obs]}
+    - {field: [obsp, "${key_added}_distances"], shape: [n_obs, n_obs]}
+    - field: [uns, "${key_added}_neighbors"]

@@ -1,20 +1,5 @@
 ### 1. declarations vs the real scanpy/squidpy
-scanpy 1.13.0, anndata 0.14.0.dev0+ga487b81d3.d20261201
-ok scanpy/pca                     {'n_comps': 20, 'use': 'X', 'mask': None, 'out': 'obsm.pca'}
-ok scanpy/pca                     {'n_comps': 10, 'use': 'layers.counts', 'mask': 'var.highly_variable', 'out': 'obsm.pca_counts'}
-ok scanpy/neighbors               {'n_neighbors': 15, 'use': 'obsm.pca', 'out': 'obsp.neighbors'}
-ok scanpy/neighbors               {'n_neighbors': 10, 'use': 'obsm.pca', 'out': 'obsp.nn'}
-ok scanpy/umap                    {'use': 'obsp.neighbors', 'rep': 'obsm.pca', 'out': 'obsm.umap'}
-ok scanpy/umap                    {'use': 'obsp.nn', 'rep': 'obsm.pca', 'out': 'obsm.um'}
-ok scanpy/highly_variable_genes   {'n_top_genes': 50, 'use': 'X', 'batch': None}
-ok scanpy/highly_variable_genes   {'n_top_genes': 50, 'use': 'X', 'batch': 'obs.batch'}
-ok scanpy/filter_cells            {'min_genes': 45, 'min_counts': None, 'out': 'obs.n_genes'}
-ok scanpy/filter_cells            {'min_genes': None, 'min_counts': 150, 'out': 'obs.n_counts'}
-ok squidpy/spatial_neighbors_radius {'spatial_key': 'spatial', 'library_key': None, 'radius': 10.0, 'key_added': 'spatial'}
-ok squidpy/spatial_neighbors_radius {'spatial_key': 'xy', 'library_key': 'batch', 'radius': 20.0, 'key_added': 'rad'}
-errors:
-ok virtual_concat: == ad.concat, lazy across the boundary, 12 chunk refs incl. 3 re-encoded seams
-all declarations match the tools
+15 passed in 19.02s
 
 ### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)
 
@@ -37,7 +22,6 @@ Step options
   --min_genes        [integer] scanpy/filter_cells: minimum genes per cell [default: 45] 
   --n_comps          [integer] scanpy/pca: number of components [default: 30] 
   --spatial_radius   [number]  squidpy/spatial_neighbors_radius: neighbour radius [default: 50.0] 
-  --miswired         [boolean] Demo: run UMAP first; fails before any job is submitted 
  !! Hiding 1 param(s), use the `--showHidden` parameter to show them !!
 ------------------------------------------------------
 
@@ -58,28 +42,34 @@ The following invalid input values have been detected:
 $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS c9/6c03f1] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS b6/c384d7] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS 95/d8825c] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS c7/c10b96] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
-[PROCESS 99/48aef1] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
-[PROCESS 2f/08a233] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS ac/e01660] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS e0/93f0fa] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS c7/0bba07] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS 04/2c0edb] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS da/ec6e72] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[PROCESS 7a/9f58d6] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 73/b8ded2] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS 39/36ebfa] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
+[PROCESS 3e/88e067] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS 7f/99be8b] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
+[PROCESS ab/ef1727] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS c4/a5cb20] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS d9/8949a1] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS 54/df2859] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 25/6f3002] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS c6/602503] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
 [SUCCESS] completed=11 failed=0 cached=0
 
-$ nextflow run . --input assets/samplesheet.csv --outdir results --miswired -ansi-log false
+$ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false -resume
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleB)'
+
+[SUCCESS] completed=0 failed=0 cached=11
+
+$ nextflow run dev/miswired.nf --input assets/samplesheet.csv --outdir results -ansi-log false
+[PIPELINE] miswired.nf | profile=standard
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[ERROR] ERROR ~ Error executing process > 'SCANPY_UMAP (sampleA)'
 
 Caused by:
-  ANNDATA_STEPS:SCANPY_UMAP on 'sampleB' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
-    available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.sample, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'modules/nf-core/scanpy/umap/main.nf' at line: 19
+  scanpy_umap on 'sampleA' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
+    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obs, sample], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/nf-core/scanpy/umap/main.nf' at line: 19
 
 
 
@@ -90,17 +80,16 @@ Caused by:
 $ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS 0c/6a1ca0] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS 36/c9b9e4] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
-[PROCESS 28/f48225] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
-[PROCESS 89/a11540] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS 90/a32bdb] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
+[PROCESS 89/022819] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 48/e83a8c] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
+[PROCESS 29/ea8048] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
 [ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT'
 
 Caused by:
-  concat: samples differ in n_vars [sampleA:500, sampleC:400]; only aligned var can be concatenated -- Check script 'modules/nf-core/anndata/virtualconcat/main.nf' at line: 15
+  concat: samples differ in n_vars [sampleA:500, sampleC:400]; only aligned var can be concatenated -- Check script 'modules/nf-core/anndata/virtualconcat/main.nf' at line: 21
 
 
-  checkConcat(metas)   // before submission: same n_vars, same shape for every concatenated field
   "virtual_concat.py concat.json ${bases}"
 
 

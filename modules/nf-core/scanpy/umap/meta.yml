@@ -16,7 +16,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
     - base:
         type: file
         description: AnnData base (zarr, h5ad, or kerchunk refs .json)
@@ -46,10 +46,10 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  params: [use, rep, out]
+  params: [use, rep, out]                  # field ids are anndata.acc JSON lists
   reads:
-    "${use}": {}  # connectivities, e.g. obsp.neighbors
-    "${rep}": {}  # e.g. obsm.pca
+    - field: ${use}                        # connectivities, e.g. [obsp, neighbors]
+    - field: ${rep}                        # e.g. [obsm, pca]
   writes:
-    "${out}": {shape: [n_obs, 2]}   # e.g. obsm.umap (scanpy v2 preset name)
-    "uns.${out#*.}": {}
+    - {field: "${out}", shape: [n_obs, 2]} # e.g. [obsm, umap] (scanpy v2 preset name)
+    - field: [uns, "${out[1]}"]

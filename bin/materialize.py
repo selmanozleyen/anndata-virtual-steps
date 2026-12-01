@@ -4,7 +4,7 @@
 usage: materialize.py OUT.zarr BASE [OUTPUT ...]
 """
 import sys
-from fields import open_view
+from anndata_fields import open_view
 
 if __name__ == "__main__":
     out, base, *outputs = sys.argv[1:]

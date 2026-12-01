@@ -1,4 +1,4 @@
-include { declaration; checkFields; withWrites } from 'plugin/nf-anndata'
+include { declaration; withWrites } from 'plugin/nf-anndata'
 
 process SCANPY_NEIGHBORS {
     tag "${meta.id}"
@@ -11,13 +11,13 @@ process SCANPY_NEIGHBORS {
     val args                                                           // the meta.yml `anndata.params`, all explicit
 
     output:
-    tuple val(withWrites(meta, decl)), path(base, includeInputs: true), path('outputs/*', includeInputs: true, arity: '1..*'), emit: anndata
+    tuple val(new_meta), path(base, includeInputs: true), path('outputs/*', includeInputs: true, arity: '1..*'), emit: anndata
     path "versions.yml", emit: versions, topic: versions
 
     script:
-    decl = declaration("${moduleDir}/meta.yml", args)
-    checkFields(meta, task.process, decl)        // at task creation: a missing read fails before submission
+    decl = declaration(moduleDir, args)    // meta.yml `anndata:` resolved with args
+    new_meta = withWrites(meta, decl)      // at task creation: a missing read or an overwrite fails before submission
     prefix = task.ext.prefix ?: "${meta.id}_neighbors"
-    args_json = groovy.json.JsonOutput.toJson(args)
+    decl_json = groovy.json.JsonOutput.toJson(groovy.json.JsonOutput.toJson(decl))   // a JSON string literal = a Python literal
     template('neighbors.py')
 }

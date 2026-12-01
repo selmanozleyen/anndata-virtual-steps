@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
 import json, platform
-from pathlib import Path
-import scanpy as sc
-import yaml
-from fields import fields_of, load, open_view, write_output
+import scanpy as sc, yaml
+from anndata_fields import step
 
-decl = load("${moduleDir}/meta.yml", json.loads('${args_json}'))
-adata = open_view("${base}", "${outputs}".split(), only=decl["reads"]).to_memory()  # only the declared reads
-before = fields_of(adata)
-
-sc.pp.highly_variable_genes(adata, **decl["params"])
-
-Path("outputs").mkdir(exist_ok=True)
-write_output("outputs/${prefix}.zarr", adata, decl, before, "${base}")  # base obs/var + only the declared writes
+# the declared reads of base + outputs in, the declared writes out (a self-sufficient output store)
+step(json.loads(${decl_json}), "${base}", "${outputs}".split(), "outputs/${prefix}.zarr", sc.pp.highly_variable_genes)
 with open("versions.yml", "w") as f:
     yaml.dump({"${task.process}": {"python": platform.python_version(), "scanpy": sc.__version__}}, f)

@@ -23,7 +23,6 @@
                 "min_genes": {"type": "integer", "default": 45, "description": "scanpy/filter_cells: minimum genes per cell"},
                 "n_comps": {"type": "integer", "default": 30, "description": "scanpy/pca: number of components"},
                 "spatial_radius": {"type": "number", "default": 50.0, "description": "squidpy/spatial_neighbors_radius: neighbour radius"},
-                "miswired": {"type": "boolean", "description": "Demo: run UMAP first; fails before any job is submitted"},
                 "help": {"type": ["boolean", "string"], "description": "Show this help (or the help of one parameter)", "hidden": true}
             }
         }

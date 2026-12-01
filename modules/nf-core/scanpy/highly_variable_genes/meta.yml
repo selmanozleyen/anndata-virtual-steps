@@ -18,7 +18,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
     - base:
         type: file
         description: AnnData base (zarr, h5ad, or kerchunk refs .json)
@@ -48,15 +48,15 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  params: [n_top_genes, use, batch]
+  params: [n_top_genes, use, batch]        # field ids are anndata.acc JSON lists
   reads:
-    "${use}": {}
-    "${batch}": {}  # e.g. obs.batch; null = no batches
-  writes:                                        # `out` here is only a bool, so the names are fixed
-    var.highly_variable: {}
-    var.means: {}
-    var.dispersions: {}
-    var.dispersions_norm: {}
-    var.highly_variable_nbatches: {when: batch}
-    var.highly_variable_intersection: {when: batch}
-    uns.hvg: {}
+    - field: ${use}                        # e.g. [layers, null] (X)
+    - field: ${batch}                      # e.g. [obs, batch]; null = no batches
+  writes:                                  # `out` here is only a bool, so the names are fixed
+    - field: [var, highly_variable]
+    - field: [var, means]
+    - field: [var, dispersions]
+    - field: [var, dispersions_norm]
+    - {field: [var, highly_variable_nbatches], when: batch}
+    - {field: [var, highly_variable_intersection], when: batch}
+    - field: [uns, hvg]

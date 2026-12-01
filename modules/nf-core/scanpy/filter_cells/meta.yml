@@ -17,7 +17,7 @@ tools:
 input:
   - - meta:
         type: map
-        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as accessor strings"
+        description: "Groovy map with the sample id and `fields`: the AnnData fields available, as anndata.acc JSON lists"
     - base:
         type: file
         description: AnnData base (zarr, h5ad, or kerchunk refs .json)
@@ -44,9 +44,15 @@ output:
     - - meta:
           type: map
           description: as for anndata
+      - base:
+          type: file
+          description: as for anndata
+      - outputs:
+          type: file
+          description: as for anndata
       - "*.obs_names.txt":
           type: file
-          description: the obs names of the cells kept, one per line (input to ANNDATA_SELECT)
+          description: the obs names of the cells kept, one per line (ANNDATA_SELECT's input)
   versions:
     - versions.yml:
         type: file
@@ -57,8 +63,8 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  params: [min_genes, min_counts, out]
+  params: [min_genes, min_counts, out]     # field ids are anndata.acc JSON lists
   reads:
-    X: {}
+    - field: [layers, null]                # X
   writes:
-    "${out}": {}  # per-cell gene or count numbers, e.g. obs.n_genes
+    - field: ${out}                        # per-cell gene or count numbers, e.g. [obs, n_genes]

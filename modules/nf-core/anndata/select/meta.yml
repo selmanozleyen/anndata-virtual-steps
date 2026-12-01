@@ -22,7 +22,7 @@ output:
   anndata:
     - - meta:
           type: map
-          description: same fields; n_obs (or n_vars) = number of names
+          description: same fields; n_vars null after a var selection
       - "*.zarr":
           type: file
           description: the new base; no outputs (old ones are for the old base and are refused)

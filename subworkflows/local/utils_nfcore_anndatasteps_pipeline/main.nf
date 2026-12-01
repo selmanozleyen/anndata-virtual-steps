@@ -1,5 +1,5 @@
 include { paramsHelp; validateParameters; samplesheetToList } from 'plugin/nf-schema'
-include { zarrMeta                                         } from 'plugin/nf-anndata'
+include { anndataMeta                                       } from 'plugin/nf-anndata'
 
 workflow PIPELINE_INITIALISATION {
     take:
@@ -11,9 +11,9 @@ workflow PIPELINE_INITIALISATION {
         exit(0)
     }
     validateParameters()
-    // rows -> [meta, base, outputs]; meta gets fields, shapes, n_obs, n_vars from the base's zarr metadata (no job)
+    // rows -> [meta, base, outputs]; meta gets fields, shapes, n_obs, n_vars from the base's metadata (no job)
     samples = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
-        .map { meta, anndata -> [meta + zarrMeta(anndata), anndata, []] }
+        .map { meta, anndata -> [meta + anndataMeta(anndata), anndata, []] }
 
     emit:
     samples
