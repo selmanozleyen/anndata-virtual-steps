@@ -57,26 +57,28 @@ The following invalid input values have been detected:
 
 $ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
 [PIPELINE] main.nf | profile=standard
-[WORKDIR] ./work
-[PROCESS a9/4f674f] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS fa/0f6f38] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS fb/29c26c] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
-[PROCESS a8/5206d3] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS 4b/5aaddb] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS ea/302ec9] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS d0/1a6d68] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS cb/f3dd57] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS 53/c2fcad] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[PROCESS c9/6c03f1] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
+[PROCESS b6/c384d7] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 95/d8825c] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
+[PROCESS c7/c10b96] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
+[PROCESS 99/48aef1] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT
+[PROCESS 2f/08a233] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS ac/e01660] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS e0/93f0fa] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS c7/0bba07] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 04/2c0edb] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS da/ec6e72] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
-[SUCCESS] completed=9 failed=0 cached=0
+[SUCCESS] completed=11 failed=0 cached=0
 
 $ nextflow run . --input assets/samplesheet.csv --outdir results --miswired -ansi-log false
 [PIPELINE] main.nf | profile=standard
-[WORKDIR] ./work
-[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleA)'
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:SCANPY_UMAP (sampleB)'
 
 Caused by:
-  ANNDATA_STEPS:SCANPY_UMAP on 'sampleA' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
+  ANNDATA_STEPS:SCANPY_UMAP on 'sampleB' reads [obsp.neighbors, obsm.pca], which no upstream step provides.
     available: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obs.sample, obsm.X_umap_old, obsm.spatial, uns.source, var.gene_type] -- Check script 'modules/nf-core/scanpy/umap/main.nf' at line: 19
 
 
@@ -87,9 +89,11 @@ Caused by:
 
 $ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false
 [PIPELINE] main.nf | profile=standard
-[WORKDIR] ./work
-[PROCESS 3e/f8506b] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
-[PROCESS 66/90bd69] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[PROCESS 0c/6a1ca0] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
+[PROCESS 36/c9b9e4] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
+[PROCESS 28/f48225] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
+[PROCESS 89/a11540] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
 [ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT'
 
 Caused by:
@@ -101,7 +105,7 @@ Caused by:
 
 
 
-[FAILED] completed=2 failed=0 cached=0
+[FAILED] completed=4 failed=0 cached=0
 
 ### 3. what was published
 

@@ -15,8 +15,9 @@ import org.yaml.snakeyaml.Yaml
  * A channel item is [meta, base, outputs]. meta carries
  *   fields: AnnData fields available in base + outputs, as anndata accessor strings ("obsm.pca", "X", ...)
  *   shapes: field -> shape, aligned dims symbolic ("n_obs", "n_vars"), other dims as numbers when known
- *   n_obs, n_vars: from the base's metadata; n_obs becomes null after a step that reindexes obs
- * A module's meta.yml `anndata:` section declares params, reads, writes (templated by params) and `reindexes`.
+ *   n_obs, n_vars: from the base's metadata; after SELECT, the length of its name list
+ * A module's meta.yml `anndata:` section declares params, reads and writes (templated by params). Steps never change
+ * obs/var; ANNDATA_SELECT does, by writing a new base.
  */
 class AnndataExtension extends PluginExtensionPoint {
 
@@ -35,8 +36,7 @@ class AnndataExtension extends PluginExtensionPoint {
         Set given = args.keySet()
         if (given - declared) fail("${meta.name}: params ${given - declared} not declared under anndata.params")
         if (declared - given) fail("${meta.name}: params must be explicit, missing ${declared - given}")
-        List reindexes = a.reindexes instanceof String ? [a.reindexes] : ((a.reindexes ?: []) as List)
-        return [name: meta.name, reads: entries((Map) a.reads, args), writes: entries((Map) a.writes, args), reindexes: reindexes]
+        return [name: meta.name, reads: entries((Map) a.reads, args), writes: entries((Map) a.writes, args)]
     }
 
     /** Before submission: every read is available, no write overwrites a field, declared shapes fit. */
@@ -49,14 +49,24 @@ class AnndataExtension extends PluginExtensionPoint {
         if (clash) fail("${process} on '${meta.id}' would overwrite ${clash}")
     }
 
-    /** meta after a step: its writes added (with declared shapes); n_obs/n_vars unknown after it reindexes them. */
+    /** meta after a step: its writes added (with declared shapes). */
     @Function
     Map withWrites(Map meta, Map decl) {
         Map writes = (Map) decl.writes
         Map shapes = ((Map) meta.shapes ?: [:]) + writes.findAll { k, v -> ((Map) v)?.shape }.collectEntries { k, v -> [k, ((Map) v).shape] }
-        Map out = meta + [fields: (((List) meta.fields) + writes.keySet()).unique().sort(), shapes: shapes]
-        ((List) decl.reindexes).each { axis -> out["n_${axis}".toString()] = null }
-        return out
+        return meta + [fields: (((List) meta.fields) + writes.keySet()).unique().sort(), shapes: shapes]
+    }
+
+    /** Before SELECT runs: a names file (one per line) without repeats unless makeUnique; meta gets n_<axis>s = its length. */
+    @Function
+    Map selectMeta(Map meta, String axis, Object names, boolean makeUnique) {
+        // in a script block an input path is a TaskPath: its name only, the file not staged yet; read its target
+        // ponytail: TaskPath.target is private Nextflow API; a public accessor upstream would replace this
+        Path f = names.getClass().name == 'nextflow.processor.TaskPath' ? (Path) names.@target : Paths.get(names.toString())
+        List l = f.readLines()
+        def dups = l.size() - l.toUnique().size()
+        if (dups && !makeUnique) fail("ANNDATA_SELECT on '${meta.id}': ${dups} ${axis} names repeat; pass make_unique: true to rename them")
+        return meta + [("n_${axis == 'obs' ? 'obs' : 'vars'}".toString()): l.size()]
     }
 
     /** meta entries of a zarr AnnData base, from its consolidated root zarr.json: no job, no data read. */
@@ -125,7 +135,12 @@ class AnndataExtension extends PluginExtensionPoint {
 
     private static Map entries(Map m, Map p) {  // resolved field -> spec; dropped if its `when` param or a referenced param is null
         (m ?: [:]).findAll { k, v -> !((Map) v)?.when || p[((Map) v).when] != null }
-            .collectEntries { k, v -> [resolve((String) k, p), v ?: [:]] }.findAll { k, v -> k } as Map
+            .collectEntries { k, v -> [resolve((String) k, p), spec((Map) v, p)] }.findAll { k, v -> k } as Map
+    }
+
+    private static Map spec(Map v, Map p) {  // shape dims may be templates too: [n_obs, "${n_comps}"] -> [n_obs, 30]
+        if (!v?.shape) return v ?: [:]
+        v + [shape: ((List) v.shape).collect { d -> def r = d instanceof String ? resolve(d, p) : d; r instanceof String && r.isInteger() ? r.toInteger() : r }]
     }
 
     private static String resolve(String s, Map p) {  // ${p} (null if p is null), ${p#*.} (the key of a field-valued p)

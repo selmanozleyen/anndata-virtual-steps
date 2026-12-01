@@ -1,0 +1,28 @@
+---
+name: anndata_select
+description: Base + output stores -> a new base re-indexed to a list of obs (or var) names (subset, reorder or repeat). The only way the obs/var index changes.
+keywords: [anndata, zarr, subset, filter]
+input:
+  - - meta:
+        type: map
+        description: sample id and `fields`
+    - base:
+        type: file
+        description: AnnData base (zarr, h5ad or kerchunk refs .json)
+    - outputs:
+        type: file
+        description: output stores written for this base; their fields are carried into the new base
+    - names:
+        type: file
+        description: obs (or var) names, one per line, in the new order; every name must be in the base
+  - args:
+      type: map
+      description: "axis: obs | var; make_unique: repeated names are an error unless true (then `<axis>_names_make_unique`)"
+output:
+  anndata:
+    - - meta:
+          type: map
+          description: same fields; n_obs (or n_vars) = number of names
+      - "*.zarr":
+          type: file
+          description: the new base; no outputs (old ones are for the old base and are refused)

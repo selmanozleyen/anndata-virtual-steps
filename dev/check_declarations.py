@@ -2,8 +2,8 @@
 
 For each (module, params): run the scanpy function on an AnnData holding ONLY the declared reads
 (sufficient), check new fields == declared writes (+ shape), check each required read is
-needed (dropping it raises or causes an undeclared write), and obs_names/var_names change iff `reindexes` says so.
-Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, SCANPY_FILTER_CELLS rewriting them into a new base, VIRTUAL_COMPOSE,
+needed (dropping it raises or causes an undeclared write), and obs_names/var_names never change (only SELECT does).
+Then SCANPY_PCA -> SCANPY_NEIGHBORS as output stores, SCANPY_FILTER_CELLS + SELECT rewriting them into a new base, VIRTUAL_COMPOSE,
 and SCANPY_UMAP on top of the composed store.
 usage: uv run python check_declarations.py
 """
@@ -12,8 +12,8 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]
 from importlib.metadata import version
 from pathlib import Path
 import numpy as np, pandas as pd, scipy.sparse as sp, anndata as ad, scanpy as sc
-from fields import load, select, fields_of, get, write_output, open_view, base_hash, read_lazy, _check
-from run_step import MODULES as MOD, function, reindex, step
+from fields import load, select, fields_of, get, write_output, write_selection, open_view, base_hash, read_lazy, _check
+from run_step import MODULES as MOD, function, run as run_step, step
 from virtual_compose import open_refs, virtual_compose
 from virtual_concat import concat_array, virtual_concat
 import json, zarr
@@ -71,7 +71,7 @@ def check_case(name, params, src):
     for p in writes:
         _check(p, get(a, p), writes[p], a.shape)
     changed = [ax for ax in ("obs", "var") if not getattr(a, f"{ax}_names").equals(getattr(src, f"{ax}_names"))]
-    assert changed == decl["reindexes"], f"{name}: {changed} index changed, reindexes={decl['reindexes']}"
+    assert not changed, f"{name}: {changed} index changed; reindexing is SELECT's job"
     for r in reads:  # necessary: without it, fail or touch undeclared fields
         try:
             _, new = run(name, decl, src, set(reads) - {r})
@@ -97,11 +97,17 @@ def check_roundtrip(src, tmp):
     assert fields_of(c) == fields_of(v) and base_hash(c) == base_hash(v), sorted(fields_of(c) ^ fields_of(v))
     assert Path(vc).stat().st_size < 100_000, Path(vc).stat().st_size  # references only
     assert c.uns["pca"]["params"] == v.uns["pca"]["params"] and c.uns["neighbors"]["params"] == v.uns["neighbors"]["params"]
-    FILTER = {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}  # reindexes obs: base + outputs rewritten as a new base
-    nb = reindex("scanpy/filter_cells", FILTER, base, outs, f"{tmp}/filtered.zarr")
+    FILTER = {"min_genes": 45, "min_counts": None, "out": "obs.n_genes"}  # an ordinary step + the names it keeps
+    fdecl = load(MOD / "scanpy/filter_cells/meta.yml", FILTER)
+    a, before, kept = run_step("scanpy/filter_cells", fdecl, base, outs)
+    outs_f = [*outs, write_output(f"{tmp}/filter.zarr", a, fdecl, before, base)]
+    nb = write_selection(f"{tmp}/filtered.zarr", open_view(base, outs_f), kept)  # SELECT: base + outputs -> new base
     f = ad.read_zarr(nb)
     assert 0 < f.n_obs < src.n_obs and fields_of(f) == fields_of(v) | {"obs.n_genes"}, (f.shape, fields_of(f) ^ fields_of(v))
     np.testing.assert_array_equal(f.obsm["pca"], alone[f.obs_names].obsm["pca"])  # earlier outputs carried, rows cut
+    names = list(src.obs_names[[5, 3, 3]])  # reorder + repeat
+    r = ad.read_zarr(write_selection(f"{tmp}/rep.zarr", open_view(base, outs), names, make_unique=True))
+    assert list(r.obs_names) == [names[0], names[1], names[1] + "-1"] and np.array_equal(r.obsm["pca"], alone[names].obsm["pca"])
     u = step("scanpy/umap", UMAP, vc, [], f"{tmp}/umap.zarr")  # UMAP on top of the composed store
     m = open_view(vc, [u])[:50].to_memory()
     assert m.obsm["umap"].shape == (50, 2) and m.uns["pca"]["variance"].shape == (20,) and "obsp.neighbors" in fields_of(m)
@@ -114,8 +120,8 @@ def check_roundtrip(src, tmp):
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {**PCA, "key_added": "pc"})),               # undeclared param
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {"n_comps": 20, "use": "X", "mask": None})),  # implicit `out`
         (ValueError, lambda: load(MOD / "scanpy/pca/meta.yml", {**PCA, "out": "obsm.pca.0"})),             # not a whole field
-        (ValueError, lambda: step("scanpy/filter_cells", FILTER, base, [], f"{tmp}/fc.zarr")),        # reindexes: use reindex()
-        (ValueError, lambda: reindex("scanpy/pca", PCA, base, [], f"{tmp}/pc.zarr")),                  # keeps the index: use step()
+        (ValueError, lambda: write_selection(f"{tmp}/d.zarr", open_view(base, outs), names)),        # repeats without make_unique
+        (KeyError, lambda: write_selection(f"{tmp}/k.zarr", open_view(base, outs), ["nope"])),        # name not in the base
         (ValueError, lambda: open_view(nb, outs)),                                                   # old outputs vs the new base
     ]:
         try:

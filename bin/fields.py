@@ -1,6 +1,6 @@
 """Declared AnnData fields for pipeline steps, and steps that write only their outputs. See README.md."""
 import hashlib, re
-import anndata as ad, yaml, zarr
+import anndata as ad, pandas as pd, yaml, zarr
 from anndata.acc import A
 
 zarr.config.set({"array.rectilinear_chunks": True})  # VIRTUAL_CONCAT results use rectilinear chunk grids
@@ -42,14 +42,6 @@ def _resolve(entries, p):
     return out
 
 
-def _axes(v):
-    """`reindexes: obs` / `[obs, var]` -> sorted list; only obs and var."""
-    axes = sorted({v} if isinstance(v, str) else set(v or ()))
-    if set(axes) - {"obs", "var"}:
-        raise ValueError(f"reindexes must be obs and/or var, got {v!r}")
-    return axes
-
-
 def load(meta_yml, params):
     """The `anndata:` section of a module's meta.yml, resolved with params (all must be given)."""
     meta = yaml.safe_load(open(meta_yml))
@@ -59,7 +51,7 @@ def load(meta_yml, params):
         raise ValueError(f"{meta_yml}: params {sorted(extra)} not declared under anndata.params")
     if missing := declared - set(params):
         raise ValueError(f"{meta_yml}: params must be explicit, missing {sorted(missing)}")
-    return {"name": meta["name"], "params": dict(params), "reindexes": _axes(a.get("reindexes")),
+    return {"name": meta["name"], "params": dict(params),
             "reads": _resolve(a.get("reads"), params), "writes": _resolve(a.get("writes"), params)}
 
 
@@ -161,12 +153,16 @@ def write_output(out, adata, decl, before, base):
     return out
 
 
-def write_base(out, view, adata, decl, before):
-    """A `reindexes` step's result: the whole view (base + earlier outputs) re-indexed to the obs/var names the step
-    left (dropped, reordered), plus its declared writes, written as a new base."""
-    fields = _writes(adata, decl, before)
-    new = view[adata.obs_names, adata.var_names].to_memory()  # ponytail: in memory; write the lazy view chunk-wise for big data
-    for path in fields:
-        put(new, path, get(adata, path))
+def write_selection(out, view, names, axis="obs", make_unique=False):
+    """SELECT: the view (base + outputs) re-indexed to `names` along `axis` (subset, reorder or repeat), written as a
+    new base. Repeated names are an error unless `make_unique`, which applies anndata's `<axis>_names_make_unique`."""
+    names = pd.Index(names)
+    if len(missing := names.difference(getattr(view, f"{axis}_names"))):
+        raise KeyError(f"{len(missing)} {axis} names are not in the base, e.g. {list(missing[:3])}")
+    if (dups := int(names.duplicated().sum())) and not make_unique:
+        raise ValueError(f"{dups} {axis} names repeat; pass make_unique: true to rename them ({axis}_names_make_unique)")
+    new = (view[names] if axis == "obs" else view[:, names]).to_memory()  # ponytail: in memory; write lazily for big data
+    if make_unique:
+        getattr(new, f"{axis}_names_make_unique")()
     new.write_zarr(out)
     return out

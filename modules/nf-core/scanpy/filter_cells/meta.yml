@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: scanpy_filter_cells
-description: sc.pp.filter_cells (scanpy >= 1.13). Drops cells, so the output is a new base, not an output.
+description: sc.pp.filter_cells(..., out=True) (scanpy >= 1.13). Writes per-cell numbers and lists the cells to keep; ANNDATA_SELECT drops the rest.
 keywords:
   - scverse
   - scanpy
@@ -34,9 +34,19 @@ output:
     - - meta:
           type: map
           description: input meta with `fields` + this step's writes
-      - files:
+      - base:
           type: file
-          description: "new base: the input AnnData plus earlier outputs, reindexed to the obs left, with this step's writes"
+          description: the input base, unchanged
+      - outputs:
+          type: file
+          description: the input outputs + this step's output store
+  selection:
+    - - meta:
+          type: map
+          description: as for anndata
+      - "*.obs_names.txt":
+          type: file
+          description: the obs names of the cells kept, one per line (input to ANNDATA_SELECT)
   versions:
     - versions.yml:
         type: file
@@ -47,7 +57,6 @@ authors:
 maintainers:
   - "@selmanozleyen"
 anndata:
-  reindexes: obs                                 # changes the obs index (drops cells): the result is a new base
   params: [min_genes, min_counts, out]
   reads:
     X: {}
