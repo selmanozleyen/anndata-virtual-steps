@@ -1,7 +1,0 @@
-input: 200000 x 2000, X nnz=40000000, 168.1 MB on disk; X_pca alone (40.0 MB raw). Input unchanged after all runs: yes
-
-| method | bytes written | % of full copy | time | `read_zarr` identical + X_pca | `read_lazy` (X rows, obs, X_pca) |
-|---|---|---|---|---|---|
-| full copy (`write_zarr`) | 205.2 MB | 100% | 3.1 s | True | True |
-| symlink overlay | 37.2 MB | 18% | 0.1 s | True | True |
-| Icechunk virtual refs | 37.1 MB | 18% | 0.1 s | True | True |

@@ -1,9 +1,5 @@
 .venv/
 data/
-nf/run/
-nf/work/
-nf/results/
-nf/.nextflow*
+work/
 .nextflow*
 __pycache__/
-work/

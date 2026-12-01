@@ -82,7 +82,7 @@ anndata:
 `base` = sha256 of shape + obs_names + var_names. `open_view(base, outputs)` refuses an output written for another base, and attaches only each
 output's `fields` (not its copy of the annotations). In the demo, `umap.zarr` is 69 kB: annotations + a 2000 × 2 embedding.
 
-## VIRTUAL_COMPOSE: VirtualiZarr references, no Icechunk
+## VIRTUAL_COMPOSE: VirtualiZarr references
 
 `virtual_compose.py` (~70 lines):
 - VirtualiZarr's `ZarrParser`/`HDFParser` turn the base (`.zarr` or `.h5ad`) and each output into chunk manifests (file, offset, length).
@@ -99,7 +99,7 @@ output's `fields` (not its copy of the annotations). In the demo, `umap.zarr` is
 | `VIRTUAL_COMPOSE` writes | **37 kB of JSON refs**, 2.5 s as a task (mostly imports) |
 | read back | same fields, values, uns params and base hash as `open_view(base, outputs)` |
 
-The refs are absolute paths into the base and the upstream `work/` dirs. They stay valid only while those files exist, and unlike Icechunk, kerchunk
+The refs are absolute paths into the base and the upstream `work/` dirs. They stay valid only while those files exist, and kerchunk
 refs don't detect changed files. To publish something self-contained, materialize it: `ad.read_zarr(read(out)).write_zarr(...)`.
 
 ### Our VirtualiZarr branch (`~/projects/VirtualiZarr`, branch `anndata`, local only)

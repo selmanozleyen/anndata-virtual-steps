@@ -22,5 +22,3 @@ print(group.groups["var"].metadata.attributes["column-order"])
 I tested #1142 end to end on a 200k × 2k h5ad: sparse `X` and `layers`, categorical `obs`/`var`, uncompressed and gzip. I parsed it with `HDFParser`, wrote the manifests to Icechunk, and read it back with `anndata.read_zarr` and `anndata.experimental.read_lazy`. Everything matches the original, including partial row reads of sparse `X`. On 2.8.0 the same run fails on `var` unless I patch `column-order` back into a list. With #1142 no patch is needed and no flag either: h5ad has no `_NCProperties` / `_Netcdf4Dimid`, so the automatic default does the right thing.
 
 On the `HDFParser` vs `NetCDF4Parser` question: a second, unrelated format (after NWB) depending on `(1,)` ≠ `()` suggests not squeezing should be the plain-HDF5 default, with squeezing as netCDF-specific behaviour.
-
-(Side note, separate from this issue: to write AnnData's manifests to Icechunk I had to bypass `.vz.to_icechunk`, since AnnData arrays have no `dimension_names`. A small xarray-free `ManifestGroup` → Icechunk loop that reuses `write_manifest_to_icechunk` works. Happy to open a separate issue if that's of interest.)

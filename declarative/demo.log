@@ -41,10 +41,10 @@ all declarations match scanpy
 ### good chain: SCANPY_PCA -> SCANPY_NEIGHBORS -> VIRTUAL_COMPOSE -> SCANPY_UMAP
 [PIPELINE] main.nf | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/declarative/nf/work
-[PROCESS cc/b4f69f] SCANPY_PCA (pca small)
-[PROCESS 34/ce02d3] SCANPY_NEIGHBORS (neighbors small)
-[PROCESS e5/73da84] VIRTUAL_COMPOSE (small)
-[PROCESS bf/e0bcda] SCANPY_UMAP (umap small)
+[PROCESS 87/d7c07e] SCANPY_PCA (pca small)
+[PROCESS 96/173ffa] SCANPY_NEIGHBORS (neighbors small)
+[PROCESS a8/b31fff] VIRTUAL_COMPOSE (small)
+[PROCESS 3a/4608f0] SCANPY_UMAP (umap small)
 fields: [X, layers.log1p, obs.batch, obs.cell_type, obs.n_counts, obsm.X_umap_old, obsm.pca, obsm.umap, obsp.neighbors, obsp.neighbors_distances, uns.neighbors, uns.pca, uns.source, uns.umap, var.gene_type, varm.pca]
 base: small.json
 outputs: umap.zarr
@@ -57,7 +57,7 @@ outputs: umap.zarr
 VIRTUAL_COMPOSE wrote 37 kB of kerchunk refs
 composed + umap: ['X', 'layers.log1p', 'obs.batch', 'obs.cell_type', 'obs.n_counts', 'obsm.X_umap_old', 'obsm.pca', 'obsm.umap', 'obsp.neighbors', 'obsp.neighbors_distances', 'uns.neighbors', 'uns.pca', 'uns.source', 'uns.umap', 'var.gene_type', 'varm.pca']
 umap.zarr on its own (69 kB): AnnData object with n_obs × n_vars = 2000 × 500
-    obs: 'cell_type', 'n_counts', 'batch'
+    obs: 'n_counts', 'cell_type', 'batch'
     var: 'gene_type'
     uns: 'umap'
     obsm: 'umap'
