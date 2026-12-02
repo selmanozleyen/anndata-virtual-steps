@@ -17,8 +17,6 @@ process ANNDATA_VIRTUALCOMPOSE {
         base: Path,
         outputs: Set<Path>,
         fields: List,
-        shapes: Map,
-        n_vars: Integer?,
         output_prefix: String?
     )
 
@@ -26,11 +24,13 @@ process ANNDATA_VIRTUALCOMPOSE {
     stageAs outputs, 'outputs/*'
 
     output:
-    record(id: id, meta: meta, base: file("${task.ext.prefix}.json"), outputs: [].toSet(), fields: fields, shapes: shapes, n_vars: n_vars)
+    record(id: id, meta: meta, base: file("${task.ext.prefix}.json"), outputs: [].toSet(), fields: fields)
 
     topic:
-    record(process: "${task.process}", tool: 'anndata', version: file('version.txt').text.trim()) >> 'versions'
+    record(process: "${task.process}", tool: 'anndata', version: eval('python -c "import anndata; print(anndata.__version__)"')) >> 'versions'
 
     script:
-    template('virtualcompose.py')
+    """
+    anndata-fields compose ${task.ext.prefix}.json ${base} ${outputs.join(' ')}
+    """
 }

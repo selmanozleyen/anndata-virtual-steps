@@ -40,17 +40,22 @@ Each file needs:
 
 | field | used by |
 |---|---|
-| `X`: counts, dense or CSR sparse | `SCANPY_FILTER_CELLS`, concatenation |
+| counts, in `X` (dense or CSR sparse) | `SCANPY_FILTERCELLS`; set its `use` to filter on another layer (see [Changing a step](#changing-a-step)) |
 | `layers["log1p"]`: log-normalised counts | `SCANPY_PCA` |
-| `obsm["spatial"]`: cell coordinates | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` |
-| `obs["library"]`: which spatial library a cell is from | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` (the graph is built per library) |
+| `obsm["spatial"]`: cell coordinates | `SQUIDPY_SPATIALNEIGHBORSRADIUS` (the graph is built per input file) |
 
 And, so the files can be concatenated:
 
 - the same genes (`var_names`) in the same order;
 - different cell names (`obs_names`). 10x barcodes often repeat across files: prefix them, e.g. `adata.obs_names = "a_" + adata.obs_names`;
-- every `obsm` entry present in all files is a dense array;
-- ordered categorical `obs` columns have the same categories in every file.
+- each field stored the same way in every file: `X` and layers all dense or all CSR, an `obs` column categorical in all or none, the
+  same `obs.index.name`;
+- `obsm` entries are dense arrays, and ordered categorical `obs` columns have the same categories in every file;
+- no `obs["input_id"]` column: concatenation adds it.
+- chunked along cells only. The example pipeline concatenates `ANNDATA_SELECT`'s copies, which are; to concatenate files directly,
+  write them with annbatch's `write_sharded` (or pass them through `ANNDATA_SELECT`/`ANNDATA_SORT` first).
+
+Concatenation checks these when it starts and says which one failed.
 
 If a field a step reads is missing, the run stops when that step is about to start, with the missing field named. Steps before it
 may already have run.
@@ -76,9 +81,9 @@ Add `-resume` to rerun only what changed. `nextflow run . --help` lists the para
 | `--input` | | The input CSV (required) |
 | `--outdir` | | Where results are published (required) |
 | `--publish_dir_mode` | `copy` | How results are published: `copy`, `symlink`, `link`, … (with `symlink`, the result points into `work/`) |
-| `--min_genes` | 45 | `SCANPY_FILTER_CELLS`: minimum genes per cell |
+| `--min_genes` | 45 | `SCANPY_FILTERCELLS`: minimum genes per cell |
 | `--n_comps` | 30 | `SCANPY_PCA`: number of principal components |
-| `--spatial_radius` | 50.0 | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS`: neighbour radius, in the units of `obsm["spatial"]` |
+| `--spatial_radius` | 50.0 | `SQUIDPY_SPATIALNEIGHBORSRADIUS`: neighbour radius, in the units of `obsm["spatial"]` |
 
 The defaults fit the synthetic test data. Set `--min_genes` and `--spatial_radius` for your data.
 
@@ -118,6 +123,5 @@ The environment in `.venv` must be on a filesystem the cluster nodes can read. E
 
 ## Test data
 
-`dev/make_data.py N_OBS N_VARS OUT.zarr ID` writes a synthetic AnnData with sparse counts, `layers["log1p"]`, cell types, batches,
-spatial coordinates and `obs["library"] = ID`. The cell names are prefixed with `ID`, so files made with different IDs can be
-concatenated.
+`dev/make_data.py N_OBS N_VARS OUT.zarr ID` writes a synthetic AnnData with sparse counts, `layers["log1p"]`, cell types, batches
+and spatial coordinates. The cell names are prefixed with `ID`, so files made with different IDs can be concatenated.

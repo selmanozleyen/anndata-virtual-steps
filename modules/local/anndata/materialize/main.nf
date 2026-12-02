@@ -1,6 +1,6 @@
 nextflow.enable.types = true
 
-// base (+ outputs) -> one self-contained zarr AnnData: what gets published. The only full copy in the pipeline.
+// base + outputs -> one self-contained zarr AnnData: the published result (plain anndata zarr).
 process ANNDATA_MATERIALIZE {
     tag "${id}"
 
@@ -26,8 +26,10 @@ process ANNDATA_MATERIALIZE {
     record(id: id, meta: meta, anndata: file("${task.ext.prefix}.zarr"))
 
     topic:
-    record(process: "${task.process}", tool: 'anndata', version: file('version.txt').text.trim()) >> 'versions'
+    record(process: "${task.process}", tool: 'anndata', version: eval('python -c "import anndata; print(anndata.__version__)"')) >> 'versions'
 
     script:
-    template('materialize.py')
+    """
+    anndata-fields materialize ${task.ext.prefix}.zarr ${base} ${outputs.join(' ')}
+    """
 }

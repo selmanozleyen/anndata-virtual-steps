@@ -10,7 +10,7 @@ run() { echo; echo "\$ ${*/#$NF/nextflow}"; "$@" 2>&1 | grep -v "is available\|^
 [ -d data/c.zarr ] || uv run python dev/make_data.py 900 400 data/c.zarr c   # 400 genes: not aligned with a
 
 echo "### 1. declarations vs the real scanpy/squidpy"
-uv run pytest -q -p no:cacheprovider -W ignore 2>&1 | tail -1
+uv run pytest -q -p no:cacheprovider 2>&1 | tail -1
 
 echo; echo "### 2. the pipeline CLI (nf-schema: --help, validation; lib/AnnDataFields.groovy: field and shape checks before submission)"
 run $NF run . --help

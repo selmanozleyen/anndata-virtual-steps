@@ -22,13 +22,6 @@ input:
       fields:
         type: List
         description: "Field ids available in base + outputs (anndata.acc JSON lists, e.g. [obsm, pca])"
-      shapes:
-        type: Map
-        description: "Field id -> shape, aligned dims symbolic (n_obs, n_vars)"
-      n_vars:
-        type: Integer
-        optional: true
-        description: "Number of variables of the base; null when unknown"
       output_prefix:
         type: String
         optional: true
@@ -58,15 +51,6 @@ output:
         value: 'fields'
         type: List
         description: "Unchanged"
-      shapes:
-        value: 'shapes'
-        type: Map
-        description: "Unchanged"
-      n_vars:
-        value: 'n_vars'
-        type: Integer
-        optional: true
-        description: "Unchanged"
 topics:
   versions:
     - type: record
@@ -78,6 +62,6 @@ topics:
           value: "'anndata'"
           type: String
         version:
-          value: "file('version.txt').text.trim()"
+          value: 'eval(''python -c "import anndata; print(anndata.__version__)"'')'
           type: String
           description: The version of the tool

@@ -17,8 +17,6 @@ process ANNDATA_SELECT {
         base: Path,
         outputs: Set<Path>,
         fields: List,
-        shapes: Map,
-        n_vars: Integer?,
         names: Path,           // obs (or var) names, one per line
         axis: String,          // obs | var
         make_unique: Boolean,  // repeated names are an error unless true
@@ -29,20 +27,14 @@ process ANNDATA_SELECT {
     stageAs outputs, 'outputs/*'
 
     output:
-    record(
-        id: id,
-        meta: meta,
-        base: file("${task.ext.prefix}.zarr"),
-        outputs: [].toSet(),
-        fields: fields,
-        shapes: shapes,
-        n_vars: axis == 'var' ? null : n_vars   // the names are data: a var selection's length is unknown here
-    )
+    record(id: id, meta: meta, base: file("${task.ext.prefix}.zarr"), outputs: [].toSet(), fields: fields)
 
     topic:
-    record(process: "${task.process}", tool: 'anndata', version: file('version.txt').text.trim()) >> 'versions'
+    record(process: "${task.process}", tool: 'anndata', version: eval('python -c "import anndata; print(anndata.__version__)"')) >> 'versions'
 
     script:
     if (!(axis in ['obs', 'var'])) error("ANNDATA_SELECT: axis is obs or var, not '${axis}'")
-    template('select.py')
+    """
+    anndata-fields select ${task.ext.prefix}.zarr ${names} ${base} ${outputs.join(' ')} --axis ${axis} ${make_unique ? '--make-unique' : ''}
+    """
 }

@@ -1,4 +1,4 @@
-"""SELECT: base + outputs -> a new base re-indexed to a list of obs (or var) names: subset, reorder or repeat."""
+"""SELECT and SORT: base + outputs -> a new base re-indexed to a list of obs (or var) names: subset, reorder or repeat."""
 import warnings
 
 import pandas as pd
@@ -22,3 +22,11 @@ def write_selection(out, view, names, axis="obs", make_unique=False):
         getattr(new, f"{axis}_names_make_unique")()
     return write_base(out, new)
 
+
+
+def sorted_names(view, by):
+    """The view's obs names ordered by the obs columns `by` (stable; categoricals in category order), so cells of a
+    group end up next to each other."""
+    if missing := [c for c in by if c not in view.obs.columns]:
+        raise KeyError(f"obs columns {missing} are not in the base")
+    return list(view.obs[list(by)].to_memory().sort_values(list(by), kind="stable").index)

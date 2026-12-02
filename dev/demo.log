@@ -1,33 +1,10 @@
-/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
-  warnings.warn(
-data/a.zarr AnnData object with n_obs × n_vars = 1300 × 500
-    obs: 'cell_type', 'batch', 'n_counts', 'library'
-    var: 'gene_type'
-    uns: 'source'
-    obsm: 'X_umap_old', 'spatial'
-    layers: None (.X), 'log1p'
-/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
-  warnings.warn(
-data/b.zarr AnnData object with n_obs × n_vars = 900 × 500
-    obs: 'cell_type', 'batch', 'n_counts', 'library'
-    var: 'gene_type'
-    uns: 'source'
-    obsm: 'X_umap_old', 'spatial'
-    layers: None (.X), 'log1p'
-/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
-  warnings.warn(
-data/c.zarr AnnData object with n_obs × n_vars = 900 × 400
-    obs: 'cell_type', 'batch', 'n_counts', 'library'
-    var: 'gene_type'
-    uns: 'source'
-    obsm: 'X_umap_old', 'spatial'
-    layers: None (.X), 'log1p'
 ### 1. declarations vs the real scanpy/squidpy
-29 passed in 28.02s
+31 passed in 29.96s
 
 ### 2. the pipeline CLI (nf-schema: --help, validation; lib/AnnDataFields.groovy: field and shape checks before submission)
 
 $ nextflow run . --help
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 
 Typical pipeline command:
 
@@ -43,9 +20,9 @@ Input/output options
 copy] 
 
 Step options
-  --min_genes        [integer] scanpy/filter_cells: minimum genes per cell [default: 45] 
+  --min_genes        [integer] scanpy/filtercells: minimum genes per cell [default: 45] 
   --n_comps          [integer] scanpy/pca: number of components [default: 30] 
-  --spatial_radius   [number]  squidpy/spatial_neighbors_radius: neighbour radius [default: 50.0] 
+  --spatial_radius   [number]  squidpy/spatialneighborsradius: neighbour radius [default: 50.0] 
  !! Hiding 2 param(s), use the `--showHidden` parameter to show them !!
 ------------------------------------------------------
 
@@ -53,6 +30,7 @@ Step options
 [SUCCESS] completed=0 failed=0 cached=0
 
 $ nextflow run . --input assets/inputs.csv -ansi-log false
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 [ERROR] ERROR ~ Validation of pipeline parameters failed!
 
 
@@ -61,65 +39,117 @@ The following invalid input values have been detected:
 
 * Missing required parameter(s): outdir
 
- -- Check script 'subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf' at line: 26 or see '.nextflow.log' file for more details
+ -- Check script 'subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf' at line: 24 or see '.nextflow.log' file for more details
 
 $ nextflow run . --input assets/inputs.csv --outdir results -ansi-log false
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS 59/11a31f] ANNDATA_STEPS:SCANPY_FILTER_CELLS (a)
-[PROCESS 7c/f10fc4] ANNDATA_STEPS:SCANPY_FILTER_CELLS (b)
-[PROCESS f4/2c6873] ANNDATA_STEPS:ANNDATA_SELECT (a)
-[PROCESS ae/4bafcd] ANNDATA_STEPS:ANNDATA_SELECT (b)
-[PROCESS 4a/933327] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
-[PROCESS 12/ba8e69] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS d8/6401b0] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS f7/36afe4] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS a6/453f08] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS c4/f180d5] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS 09/90f4c4] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[PROCESS 26/c33737] ANNDATA_STEPS:SCANPY_FILTERCELLS (b)
+[PROCESS 35/b8f46c] ANNDATA_STEPS:SCANPY_FILTERCELLS (a)
+[PROCESS 6a/cecefc] ANNDATA_STEPS:ANNDATA_SELECT (a)
+[PROCESS ea/00acb1] ANNDATA_STEPS:ANNDATA_SELECT (b)
+[PROCESS 94/c80c19] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
+[PROCESS 84/b385d1] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS ff/d39f3d] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS a1/73510c] ANNDATA_STEPS:SQUIDPY_SPATIALNEIGHBORSRADIUS (concat)
+[PROCESS e4/546e45] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS 68/a17dbb] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS 09/d7c7d5] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+
+Outputs:
+
+  /Users/selman/projects/zarr-overlay-demo/results
+
+  anndata:
+    - {id: concat, meta: null, anndata: concat.zarr}
 
 [SUCCESS] completed=11 failed=0 cached=0
 
 $ nextflow run . --input assets/inputs.csv --outdir results -ansi-log false -resume
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+
+Outputs:
+
+  /Users/selman/projects/zarr-overlay-demo/results
+
+  anndata:
+    - {id: concat, meta: null, anndata: concat.zarr}
 
 [SUCCESS] completed=0 failed=0 cached=11
 
 $ nextflow run . --entry MISWIRED --input assets/inputs.csv --outdir results -ansi-log false
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
 [ERROR] ERROR ~ Error executing process > 'MISWIRED:SCANPY_UMAP (a)'
 
 Caused by:
   scanpy_umap on 'a' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
-    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, library], [obs, n_counts], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 47
+    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 12
 
 
-  template('umap.py')
+  """
+  cat > decl.json <<'END_DECL'
+  ${task.ext.decl}
+  END_DECL
+  anndata-fields step scanpy.tl.umap decl.json ${task.ext.prefix}.zarr ${base} ${outputs.join(' ')}
+  """
 
 
 
 [FAILED] completed=0 failed=0 cached=0
 
 $ nextflow run . --input dev/inputs_misaligned.csv --outdir results_bad -ansi-log false
+[WARN] WARN: Type checking found 1 error(s) -- run `nextflow lint` to inspect them
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS 7b/c39067] ANNDATA_STEPS:SCANPY_FILTER_CELLS (c)
-[PROCESS 42/a5739f] ANNDATA_STEPS:SCANPY_FILTER_CELLS (a)
-[PROCESS f8/09c37a] ANNDATA_STEPS:ANNDATA_SELECT (a)
-[PROCESS fe/05b78c] ANNDATA_STEPS:ANNDATA_SELECT (c)
+[PROCESS 6c/42454c] ANNDATA_STEPS:SCANPY_FILTERCELLS (c)
+[PROCESS 9a/6b594c] ANNDATA_STEPS:SCANPY_FILTERCELLS (a)
+[PROCESS 49/d94a28] ANNDATA_STEPS:ANNDATA_SELECT (a)
+[PROCESS 4d/4e3482] ANNDATA_STEPS:ANNDATA_SELECT (c)
+[PROCESS 23/10af3c] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
 [ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)'
 
 Caused by:
-  concat: inputs differ in n_vars [a: 500, c: 400]; only aligned var can be concatenated -- Check script 'modules/local/anndata/virtualconcat/main.nf' at line: 37
+  Process `ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)` terminated with an error exit status (1)
 
 
-  template('virtualconcat.py')
+Command executed:
+
+  anndata-fields concat concat.json --input a in1/a_selected.zarr --input c in2/c_selected.zarr
+
+Command exit status:
+  1
+
+Command output:
+  (empty)
+
+Command error:
+  Traceback (most recent call last):
+    File "/Users/selman/projects/zarr-overlay-demo/.venv/bin/anndata-fields", line 10, in <module>
+      sys.exit(main())
+               ~~~~^^
+    File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/cli.py", line 68, in main
+      virtual_concat(a.out, [b for _, b in a.input], ids=[i for i, _ in a.input])
+      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/concat.py", line 195, in virtual_concat
+      raise ValueError("the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated")
+  ValueError: the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated
+
+Work dir:
+  /Users/selman/projects/zarr-overlay-demo/work/23/10af3cd07e5e854f08a6555cf8364f
 
 
+[ERROR] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
+exit: 1
+cmd: anndata-fields concat concat.json --input a in1/a_selected.zarr --input c in2/c_selected.zarr
+stderr: Traceback (most recent call last): |   File "/Users/selman/projects/zarr-overlay-demo/.venv/bin/anndata-fields", line 10, in <module> |     sys.exit(main()) |              ~~~~^^ |   File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/cli.py", line 68, in main |     virtual_concat(a.out, [b for _, b in a.input], ids=[i for i, _ in a.input]) |     ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ |   File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/concat.py", line 195, in virtual_concat |     raise ValueError("the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated") | ValueError: the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated
+workdir: /Users/selman/projects/zarr-overlay-demo/work/23/10af3cd07e5e854f08a6555cf8364f
 
-[FAILED] completed=4 failed=0 cached=0
+[FAILED] completed=5 failed=1 cached=0
 
 ### 3. what was published
 
@@ -140,7 +170,7 @@ results/concat.zarr/X
 
 results/concat.zarr: a self-contained AnnData (21 fields), readable without work/:
 AnnData object with n_obs × n_vars = 1705 × 500
-    obs: 'cell_type', 'batch', 'n_counts', 'library', 'n_genes'
+    obs: 'cell_type', 'batch', 'n_counts', 'n_genes', 'input_id'
     var: 'gene_type'
     uns: 'neighbors', 'pca', 'spatial_neighbors', 'umap'
     obsm: 'pca', 'spatial', 'umap', 'X_umap_old'

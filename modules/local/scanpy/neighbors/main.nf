@@ -2,12 +2,14 @@ nextflow.enable.types = true
 
 process SCANPY_NEIGHBORS {
     tag "${id}"
-    label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
 
     ext [
-        prefix: { output_prefix ?: "${id}_neighbors" }
+        prefix: { output_prefix ?: "${id}_neighbors" },
+        // meta.yml `anndata:` resolved with the params, checked against `fields`: a missing read or an overwrite fails
+        // here, before the task is submitted. Being in `ext`, it is part of the task hash (-resume sees changes).
+        decl: { AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields], [n_neighbors: n_neighbors, use: use, out: out]) }
     ]
 
     input:
@@ -17,8 +19,6 @@ process SCANPY_NEIGHBORS {
         base: Path,
         outputs: Set<Path>,
         fields: List,
-        shapes: Map,
-        n_vars: Integer?,
         n_neighbors: Integer,
         use: List,
         out: List,
@@ -33,17 +33,18 @@ process SCANPY_NEIGHBORS {
         id: id,
         meta: meta,
         base: base,
-        outputs: files('outputs/*', includeInputs: true),   // earlier output stores + this step's
-        fields: anndata.fields as List,
-        shapes: anndata.shapes as Map,
-        n_vars: n_vars,
+        outputs: (outputs + [file("${task.ext.prefix}.zarr")]).toSet(),   // + this step's output store
+        fields: AnnDataFields.fieldsAfter(fields, task.ext.decl),
     )
 
     topic:
-    record(process: "${task.process}", tool: 'scanpy', version: file('version.txt').text.trim()) >> 'versions'
+    record(process: "${task.process}", tool: 'scanpy', version: eval('python -c "import scanpy; print(scanpy.__version__)"')) >> 'versions'
 
     script:
-    // meta.yml `anndata:` resolved with the params; a missing read or an overwrite fails here, before submission
-    anndata = AnnDataFields.anndataStep(moduleDir, [id: id, fields: fields, shapes: shapes], [n_neighbors: n_neighbors, use: use, out: out])
-    template('neighbors.py')
+    """
+    cat > decl.json <<'END_DECL'
+    ${task.ext.decl}
+    END_DECL
+    anndata-fields step scanpy.pp.neighbors decl.json ${task.ext.prefix}.zarr ${base} ${outputs.join(' ')}
+    """
 }

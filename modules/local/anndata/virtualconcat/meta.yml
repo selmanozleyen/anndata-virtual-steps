@@ -18,7 +18,11 @@ input:
         description: "One base per input file, in order (staged as in1/, in2/, ...)"
       inputs:
         type: List<Record>
-        description: "Per input file: id, fields, shapes, n_vars (not staged)"
+        description: "Per input file: id, outputs (must be empty), fields (not staged)"
+      output_prefix:
+        type: String
+        optional: true
+        description: "Output file prefix (overridden by `ext.prefix`)"
 output:
   - type: record
     description: The concatenation as kerchunk refs, the base for later steps
@@ -33,7 +37,7 @@ output:
         optional: true
         description: "From the input record"
       base:
-        value: 'file(''concat.json'')'
+        value: 'file("${task.ext.prefix}.json")'
         type: Path
         description: "Kerchunk reference file"
       outputs:
@@ -41,18 +45,9 @@ output:
         type: Set<Path>
         description: "Empty"
       fields:
-        value: 'concat.fields'
+        value: 'concatFields(inputs)'
         type: List
-        description: "X/layers/obs/obsm common to all inputs + var of the first"
-      shapes:
-        value: 'concat.shapes'
-        type: Map
-        description: "Shapes of those fields"
-      n_vars:
-        value: 'concat.n_vars'
-        type: Integer
-        optional: true
-        description: "Shared n_vars"
+        description: "X/layers/obs/obsm common to all inputs + var of the first + [obs, input_id]"
 topics:
   versions:
     - type: record
@@ -64,6 +59,6 @@ topics:
           value: "'anndata'"
           type: String
         version:
-          value: "file('version.txt').text.trim()"
+          value: 'eval(''python -c "import anndata; print(anndata.__version__)"'')'
           type: String
           description: The version of the tool

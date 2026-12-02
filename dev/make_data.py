@@ -1,6 +1,6 @@
 """Write a synthetic sparse AnnData with categorical obs and spatial coords.
 
-usage: make_data.py N_OBS N_VARS OUT.zarr [ID]   (ID prefixes the cell names and fills obs.library, the spatial library)
+usage: make_data.py N_OBS N_VARS OUT.zarr ID   (ID prefixes the cell names, so files with different IDs can be concatenated)
 """
 import sys
 import zlib
@@ -10,9 +10,7 @@ import pandas as pd
 import scipy.sparse as sp
 from anndata_fields import write_base
 
-n_obs, n_vars = (int(a) for a in sys.argv[1:3]) if len(sys.argv) > 2 else (200_000, 2_000)
-out = sys.argv[3] if len(sys.argv) > 3 else "data/input.zarr"
-name = sys.argv[4] if len(sys.argv) > 4 else ""
+n_obs, n_vars, out, name = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4]
 rng = np.random.default_rng(zlib.crc32(name.encode()))
 X = sp.random(n_obs, n_vars, density=0.1, format="csr", dtype=np.float32, random_state=rng)
 X.data = rng.poisson(3, X.nnz).astype(np.float32) + 1
@@ -20,8 +18,8 @@ obs = pd.DataFrame(
     {"cell_type": pd.Categorical(rng.choice([f"ct{i}" for i in range(20)], n_obs)),
      "batch": pd.Categorical(rng.choice(["b1", "b2", "b3"], n_obs)),
      "n_counts": np.asarray(X.sum(1)).ravel(),
-     **({"library": pd.Categorical([name] * n_obs)} if name else {})},
-    index=[f"{name}{'_' if name else ''}cell{i}" for i in range(n_obs)],
+     },
+    index=[f"{name}_cell{i}" for i in range(n_obs)],
 )
 var = pd.DataFrame({"gene_type": pd.Categorical(rng.choice(["coding", "lnc"], n_vars))},
                    index=[f"gene{i}" for i in range(n_vars)])

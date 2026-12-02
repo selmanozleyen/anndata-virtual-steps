@@ -14,8 +14,15 @@ workflow {
     if (params.entry == 'MISWIRED') {  // the strict parser has no -entry: a param picks the named workflow
         MISWIRED(inputs)
     }
-    else {
-        ANNDATA_STEPS(inputs)
+    result = params.entry == 'MISWIRED' ? channel.empty() : ANNDATA_STEPS(inputs).flatMap { r -> [r] }   // a channel, like channel.empty()
+
+    publish:
+    anndata = result
+}
+
+output {
+    anndata {  // the materialized AnnData: <outdir>/<id>.zarr
+        path '.'
     }
 }
 

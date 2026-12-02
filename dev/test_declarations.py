@@ -20,24 +20,19 @@ import scipy.sparse as sp
 import squidpy as sq
 import zarr
 from anndata.acc import A
-from anndata_fields import (X, base_hash, check_writes, fields_of, kwargs, open_refs, open_view, put, read_lazy, select,
-                            step, write_base, write_output)
+from anndata_fields import (X, base_hash, check_writes, fields_of, kwargs, open_refs, open_view, read_lazy, select, step,
+                            write_base, write_output, write_result)
 from anndata_fields.compose import virtual_compose
 from anndata_fields.concat import concat_array, virtual_concat
-from anndata_fields.selection import write_selection
+from anndata_fields.selection import sorted_names, write_selection
+from anndata_fields.tools import filter_cells
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def filter_cells(adata, out, **kw):  # as in modules/local/scanpy/filter_cells/templates/filter_cells.py
-    mask, counts = sc.pp.filter_cells(adata, out=True, **kw)
-    put(adata, A.to_json(out), counts)
-    return list(adata.obs_names[mask])
-
-
 TOOLS = {"scanpy/pca": sc.pp.pca, "scanpy/neighbors": sc.pp.neighbors, "scanpy/umap": sc.tl.umap,
-         "scanpy/highly_variable_genes": sc.pp.highly_variable_genes, "scanpy/filter_cells": filter_cells,
-         "squidpy/spatial_neighbors_radius": sq.gr.spatial_neighbors_radius}
+         "scanpy/filtercells": filter_cells,
+         "squidpy/spatialneighborsradius": sq.gr.spatial_neighbors_radius}
 CASES = {  # scanpy v2-preset names
     "pca": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None, "out": ["obsm", "pca"]}),
     "pca_counts": ("scanpy/pca", {"n_comps": 10, "use": ["layers", "counts"], "mask": ["var", "highly_variable"], "out": ["obsm", "pca_counts"]}),
@@ -46,12 +41,10 @@ CASES = {  # scanpy v2-preset names
     "neighbors_nn": ("scanpy/neighbors", {"n_neighbors": 10, "use": ["obsm", "pca"], "out": ["obsp", "nn"]}),
     "umap": ("scanpy/umap", {"use": ["obsp", "neighbors"], "rep": ["obsm", "pca"], "out": ["obsm", "umap"]}),
     "umap_nn": ("scanpy/umap", {"use": ["obsp", "nn"], "rep": ["obsm", "pca"], "out": ["obsm", "um"]}),
-    "hvg": ("scanpy/highly_variable_genes", {"n_top_genes": 50, "use": X, "batch": None}),
-    "hvg_batch": ("scanpy/highly_variable_genes", {"n_top_genes": 50, "use": X, "batch": ["obs", "batch"]}),
-    "filter_genes": ("scanpy/filter_cells", {"min_genes": 45, "min_counts": None, "out": ["obs", "n_genes"]}),
-    "filter_counts": ("scanpy/filter_cells", {"min_genes": None, "min_counts": 150, "out": ["obs", "n_counts"]}),
-    "spatial": ("squidpy/spatial_neighbors_radius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": "spatial"}),
-    "spatial_batch": ("squidpy/spatial_neighbors_radius", {"spatial_key": "xy", "library_key": "batch", "radius": 20.0, "key_added": "rad"}),
+    "filter_genes": ("scanpy/filtercells", {"min_genes": 45, "min_counts": None, "use": X, "out": ["obs", "n_genes"]}),
+    "filter_counts": ("scanpy/filtercells", {"min_genes": None, "min_counts": 150, "use": ["layers", "counts"], "out": ["obs", "n_counts"]}),
+    "spatial": ("squidpy/spatialneighborsradius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": "spatial"}),
+    "spatial_batch": ("squidpy/spatialneighborsradius", {"spatial_key": "xy", "library_key": "batch", "radius": 20.0, "key_added": "rad"}),
 }
 
 
@@ -65,10 +58,9 @@ def groovy(cases, tmp):
 
 
 BAD = {  # declarations that must fail, not silently drop entries
-    "missing [out]": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None}),
-    "not declared under anndata.params": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None, "out": ["obsm", "pca"], "key_added": "pc"}),
+    "out is not passed": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None}),
     "not a whole field": ("scanpy/pca", {"n_comps": 20, "use": X, "mask": None, "out": ["obsm", "pca", 0]}),
-    "can't put key_added": ("squidpy/spatial_neighbors_radius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": ["x"]}),
+    "can't put key_added": ("squidpy/spatialneighborsradius", {"spatial_key": "spatial", "library_key": None, "radius": 10.0, "key_added": ["x"]}),
 }
 
 
@@ -86,11 +78,9 @@ def test_bad_declarations_fail(message, decls):
 
 
 def test_groovy_reads_what_python_reads(src, tmp_path):
-    """lib/AnnDataFields.anndataMeta (zarr metadata only) sees the fields anndata sees, with informative shapes."""
+    """lib/AnnDataFields.anndataMeta (zarr metadata only) sees the fields anndata sees."""
     base = write_base(f"{tmp_path}/base.zarr", src)
-    meta = groovy([["meta", base]], tmp_path)[0]
-    assert {tuple(f) for f in meta["fields"]} == fields_of(read_lazy(base))
-    assert meta["n_vars"] == src.n_vars and meta["shapes"]["[obsm, pca]"] == ["n_obs", 20]
+    assert {tuple(f) for f in groovy([["meta", base]], tmp_path)[0]} == fields_of(read_lazy(base))
 
 
 @pytest.fixture(scope="session")
@@ -145,6 +135,15 @@ def test_declaration_matches_tool(name, decls, src):
             check_writes(a, {**decl, "reads": fewer})
 
 
+def test_sparse_matrices_usable(src, tmp_path):
+    """Bases (annbatch: smallest index dtype) read back usable; the published file stores one index dtype."""
+    b = ad.read_zarr(write_base(f"{tmp_path}/b.zarr", select(src, [X, ("obsp", "neighbors")])))
+    assert b.X.indices.dtype == b.X.indptr.dtype and len(b.obsp["neighbors"].nonzero()[0]) == b.obsp["neighbors"].nnz
+    r = write_result(f"{tmp_path}/r.zarr", b)
+    g = zarr.open_group(r, mode="r")
+    assert all(g[f"{m}/indices"].dtype == g[f"{m}/indptr"].dtype for m in ("X", "obsp/neighbors"))
+
+
 def test_output_stores(stores, src):
     base, outs = stores
     alone = ad.read_zarr(outs[0])  # obs/var names + only what PCA wrote; annotations stay in the base
@@ -152,6 +151,13 @@ def test_output_stores(stores, src):
     np.testing.assert_allclose(alone.obsm["pca"], src.obsm["pca"], rtol=1e-4, atol=1e-4)
     v = open_view(base, outs)
     assert abs(v.obsp["neighbors"].compute() - src.obsp["neighbors"]).max() < 1e-5 and ("obs", "batch") in fields_of(v)
+
+
+def test_compose_refuses_other_bases_outputs(stores, src, tmp_path):
+    base, outs = stores
+    other = write_base(f"{tmp_path}/other.zarr", select(src[::-1], [X]))  # same cells, other order
+    with pytest.raises(ValueError, match="was written for base"):
+        virtual_compose(f"{tmp_path}/c.json", other, outs)
 
 
 def test_compose_then_step(stores, decls, tmp_path):
@@ -180,6 +186,14 @@ def test_filter_then_select(stores, decls, src, tmp_path):
         open_view(nb, outs)  # old outputs vs the new base
 
 
+def test_sort(stores, tmp_path):
+    base, outs = stores
+    view = open_view(base, outs)
+    s = ad.read_zarr(write_selection(f"{tmp_path}/sorted.zarr", view, sorted_names(view, ["batch"])))
+    assert s.obs["batch"].is_monotonic_increasing and sorted(s.obs_names) == sorted(view.obs_names)
+    np.testing.assert_array_equal(s.obsm["pca"], ad.read_zarr(outs[0])[s.obs_names].obsm["pca"])  # outputs carried along
+
+
 @pytest.mark.parametrize(("error", "match", "call"), [
     (KeyError, "required fields missing", lambda d, b, o, t: open_view(b, [], only=d["umap"]["reads"])),
     (ValueError, "undeclared writes", lambda d, b, o, t: write_output(f"{t}/x.zarr", open_view(b, o).to_memory(), {**d["pca"], "writes": []})),
@@ -194,15 +208,15 @@ def test_errors(error, match, call, stores, decls, tmp_path):
 
 
 def test_virtual_concat(src, tmp_path):
-    """VIRTUAL_CONCAT equals ad.concat (eager, and lazily across the boundary), categoricals included."""
+    """VIRTUALCONCAT equals ad.concat (eager, and lazily across the boundary), categoricals included."""
     for i, h in enumerate([src[:180], src[180:]]):  # 300 cells -> two samples with distinct names, sharded bases
         h = h.copy()
         h.obs["sample"] = pd.Categorical([f"s{i}"] * h.n_obs)  # categories differ: merged and inlined
         h.obs["level"] = pd.Categorical([i + 1, i + 2] * (h.n_obs // 2))  # int categories, differing: merged, ints kept
         h.obs["grade"] = pd.Categorical(["lo", "hi"] * (h.n_obs // 2), categories=["lo", "hi"], ordered=True)  # same: referenced
         write_base(f"{tmp_path}/s{i}.zarr", select(h, [X, ("layers", "counts"), ("obs", "batch"), ("obs", "sample"), ("obs", "level"), ("obs", "grade"), ("obsm", "spatial")]))
-    out = virtual_concat(f"{tmp_path}/concat.json", [f"{tmp_path}/s0.zarr", f"{tmp_path}/s1.zarr"])
-    want = ad.concat([ad.read_zarr(f"{tmp_path}/s{i}.zarr") for i in (0, 1)])
+    out = virtual_concat(f"{tmp_path}/concat.json", [f"{tmp_path}/s0.zarr", f"{tmp_path}/s1.zarr"], ids=["a", "b"])
+    want = ad.concat([ad.read_zarr(f"{tmp_path}/s{i}.zarr") for i in (0, 1)], label="input_id", keys=["a", "b"])
     got = ad.read_zarr(open_refs(out))
     assert (got.X != want.X).nnz == 0 and (got.layers["counts"] != want.layers["counts"]).nnz == 0
     assert np.array_equal(got.obsm["spatial"], want.obsm["spatial"]) and got.obs_names.equals(want.obs_names)
@@ -210,6 +224,22 @@ def test_virtual_concat(src, tmp_path):
     assert got.obs["level"].cat.categories.dtype.kind == "i" and got.obs["grade"].cat.ordered
     lz = read_lazy(out)[170:190].to_memory()
     assert (lz.X != want[170:190].X).nnz == 0
+
+
+@pytest.mark.parametrize("change", ["dense X", "categorical vs strings", "index name"])
+def test_concat_refuses_different_layouts(change, src, tmp_path):
+    parts = [src[:150].copy(), src[150:].copy()]
+    for h in parts:
+        h.obs["kind"] = pd.Categorical(["x"] * h.n_obs)
+    if change == "dense X":
+        parts[1].X = parts[1].X.toarray()
+    elif change == "categorical vs strings":
+        parts[1].obs["kind"] = parts[1].obs["kind"].astype(str)
+    else:
+        parts[1].obs.index.name = "cell_id"
+    srcs = [write_base(f"{tmp_path}/p{i}.zarr", select(h, [X, ("obs", "kind")])) for i, h in enumerate(parts)]
+    with pytest.raises(ValueError, match="stored differently|different name"):
+        virtual_concat(f"{tmp_path}/c.json", srcs)
 
 
 def test_concat_seams(tmp_path):

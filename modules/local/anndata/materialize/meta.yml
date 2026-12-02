@@ -51,6 +51,6 @@ topics:
           value: "'anndata'"
           type: String
         version:
-          value: "file('version.txt').text.trim()"
+          value: 'eval(''python -c "import anndata; print(anndata.__version__)"'')'
           type: String
           description: The version of the tool

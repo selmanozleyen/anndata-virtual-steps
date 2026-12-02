@@ -2,29 +2,52 @@
 
 Warning: Vibecoded slop, this exists only to ilustrate the vision
 
-A Nextflow pipeline for single-cell and spatial AnnData files in which each step saves only what it computed.
+Nextflow modules for single-cell and spatial AnnData in which each step saves only what it computed, and a pipeline built from them.
 
-Steps never rewrite the input file: PCA, for example, saves just the PCA result. Files are concatenated, and results put back together,
-with small JSON files that point into the existing data ([VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr)
-references) instead of copies. Before a step is submitted, the pipeline checks that the data it needs exists, so a wrongly ordered
-pipeline (UMAP before neighbors, say) stops with a clear message. At the end you get one ordinary AnnData file.
+Steps never rewrite their input: PCA, for example, saves just the PCA result, next to the data it read. Files are concatenated, and
+results put together, with small JSON files that point into the existing data ([VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr)
+references) instead of copies. Before a step is submitted, its module checks that the fields it reads exist, so a wrongly ordered
+pipeline (UMAP before neighbors, say) stops with a clear message.
 
-## Steps
+## Modules
 
-The steps run in this order; each one uses the output of the one before.
+Every module takes an AnnData (a *base* file plus the *output stores* earlier steps wrote for it) and can be used in any order,
+as long as the fields it reads exist.
 
-1. Read which fields each input file has, from its metadata (no job).
-2. `SCANPY_FILTER_CELLS`, per input file: count the genes of each cell and list the cells to keep.
-3. `ANNDATA_SELECT`, per input file: write a filtered copy with only those cells.
-4. `ANNDATA_VIRTUALCONCAT`: all filtered files as one AnnData, by reference.
-5. `SCANPY_PCA`
-6. `SCANPY_NEIGHBORS`
-7. `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS`
-8. `ANNDATA_VIRTUALCOMPOSE`: the concatenation and the results of steps 5–7 as one AnnData, by reference.
-9. `SCANPY_UMAP`
-10. `ANNDATA_MATERIALIZE`: write everything as one self-contained AnnData to `--outdir`.
+**Analysis steps** read the fields they need and write an output store with only the fields they compute:
 
-Data is copied twice: by step 3 (the filtered files) and by step 10 (the result). Every other step writes only the fields it computes.
+| module | reads | writes |
+|---|---|---|
+| `SCANPY_FILTERCELLS` | counts (`use`, e.g. `X`) | `obs["n_genes"]` (`out`), and a list of the cells that pass |
+| `SCANPY_PCA` | a matrix (`use`, e.g. `layers["log1p"]`) | `obsm["pca"]`, `varm["pca"]`, `uns["pca"]` |
+| `SCANPY_NEIGHBORS` | a representation (`use`, e.g. `obsm["pca"]`) | `obsp["neighbors"]`, `obsp["neighbors_distances"]`, `uns["neighbors"]` |
+| `SCANPY_UMAP` | a graph and a representation | `obsm["umap"]`, `uns["umap"]` |
+| `SQUIDPY_SPATIALNEIGHBORSRADIUS` | `obsm["spatial"]`, optionally a library column | `obsp["spatial_connectivities"]`, `obsp["spatial_distances"]`, `uns["spatial_neighbors"]` |
+
+The names in parentheses are parameters: every step reads from and writes to the fields you give it.
+
+**AnnData operations** change the cells, combine files, or write the result:
+
+| module | takes | gives |
+|---|---|---|
+| `ANNDATA_SELECT` | an AnnData and a list of cell (or gene) names | a copy with exactly those, in that order: a subset, a permutation, or repeats |
+| `ANNDATA_SORT` | an AnnData and `obs` columns | a copy with the cells sorted by those columns, so each group is stored together |
+| `ANNDATA_VIRTUALCONCAT` | any zarr AnnData files with the same genes, chunked along cells | one AnnData, by reference; `obs["input_id"]` says which file each cell is from |
+| `ANNDATA_VIRTUALCOMPOSE` | a base and any output stores written for it (same cells and genes, no overlapping fields) | one AnnData, by reference, usable as a new base |
+| `ANNDATA_MATERIALIZE` | a base and its output stores | one self-contained AnnData file |
+
+`ANNDATA_SELECT`, `ANNDATA_SORT` and `ANNDATA_MATERIALIZE` copy data; every other module writes only references or the fields it
+computes. `ANNDATA_SELECT` and `ANNDATA_SORT` write their copies chunked along cells, ready for `ANNDATA_VIRTUALCONCAT`.
+
+## The example pipeline
+
+[`workflows/anndata_steps.nf`](workflows/anndata_steps.nf) chains the modules like this:
+
+1. For each input file: `SCANPY_FILTERCELLS` lists the cells with enough genes, and `ANNDATA_SELECT` keeps those.
+2. `ANNDATA_VIRTUALCONCAT` joins the filtered files.
+3. `SCANPY_PCA`, `SCANPY_NEIGHBORS`, and `SQUIDPY_SPATIALNEIGHBORSRADIUS` (built per input file) run on the joined data.
+4. `ANNDATA_VIRTUALCOMPOSE` combines the joined data with those three results, and `SCANPY_UMAP` runs on top.
+5. `ANNDATA_MATERIALIZE` writes one AnnData to `--outdir`.
 
 ## Quick start
 
@@ -41,7 +64,7 @@ nextflow run . -profile test                               # = --input assets/in
 
 ## Input
 
-A CSV file with one row per AnnData file:
+The example pipeline takes a CSV file with one row per AnnData file:
 
 ```csv
 id,anndata
@@ -49,9 +72,9 @@ a,/data/a.zarr
 b,/data/b.zarr
 ```
 
-`id` is a short name for the file. Each file is a zarr (v3) AnnData with the same genes in the same order, and needs counts in `X`,
-`layers["log1p"]`, `obsm["spatial"]` and `obs["library"]`. [docs/usage.md](docs/usage.md) has the full list, how to convert `.h5ad`
-files, and all parameters (`nextflow run . --help`).
+`id` is a short name for the file. Each file is a zarr (v3) AnnData with the same genes in the same order, with counts (in `X` by
+default), `layers["log1p"]` and `obsm["spatial"]`. [docs/usage.md](docs/usage.md) has the full list, how to convert `.h5ad` files,
+and all parameters (`nextflow run . --help`).
 
 ```bash
 nextflow run . --input inputs.csv --outdir results
@@ -62,18 +85,21 @@ nextflow run . --input inputs.csv --outdir results
 `results/concat.zarr`: one AnnData with the filtered, concatenated input files and everything the pipeline computed (PCA, neighbor
 graph, spatial graph, UMAP). It opens with `anndata.read_zarr`. Details: [docs/output.md](docs/output.md).
 
-## Errors are caught before a step is submitted
+## Errors are caught early
+
+A step whose input fields don't exist is never submitted (steps before it may already have run):
 
 ```
 $ nextflow run . --entry MISWIRED -profile test        # UMAP with no PCA or neighbors before it
 scanpy_umap on 'a' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
-
-$ nextflow run . --input dev/inputs_misaligned.csv --outdir results_bad    # 500 genes vs 400
-concat: inputs differ in n_vars [a: 500, c: 400]; only aligned var can be concatenated
 ```
 
-The failing step is never submitted; steps before it may already have run. (`[obsp, neighbors]` is how the pipeline names
-`adata.obsp["neighbors"]`.)
+`[obsp, neighbors]` is how the pipeline names `adata.obsp["neighbors"]`. Concatenation checks its inputs before writing anything:
+
+```
+$ nextflow run . --input dev/inputs_misaligned.csv --outdir results_bad    # 500 genes vs 400
+ValueError: the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated
+```
 
 ## Documentation
 

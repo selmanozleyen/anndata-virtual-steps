@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
-name: scanpy_filter_cells
+name: scanpy_filtercells
 description: sc.pp.filter_cells(..., out=True) (scanpy >= 1.13). Writes per-cell numbers and lists the cells to keep; ANNDATA_SELECT drops the rest.
 keywords:
   - scverse
@@ -34,13 +34,6 @@ input:
       fields:
         type: List
         description: "Field ids available in base + outputs (anndata.acc JSON lists, e.g. [obsm, pca])"
-      shapes:
-        type: Map
-        description: "Field id -> shape, aligned dims symbolic (n_obs, n_vars)"
-      n_vars:
-        type: Integer
-        optional: true
-        description: "Number of variables of the base; null when unknown"
       min_genes:
         type: Integer
         optional: true
@@ -49,6 +42,9 @@ input:
         type: Integer
         optional: true
         description: "Minimum counts per cell; null = no count filter"
+      use:
+        type: List
+        description: "Field with the counts to filter on, e.g. [layers, null] (X) or [layers, counts]"
       out:
         type: List
         description: "Per-cell numbers field, e.g. [obs, n_genes]"
@@ -74,22 +70,13 @@ output:
         type: Path
         description: "The input base, unchanged"
       outputs:
-        value: 'files(''outputs/*'', includeInputs: true)'
+        value: '(outputs + [file("${task.ext.prefix}.zarr")]).toSet()'
         type: Set<Path>
-        description: "The input output stores + this step's (obs/var names + its declared writes)"
+        description: "The input output stores + this step's (obs/var names + its declared writes, written as <prefix>.zarr)"
       fields:
-        value: 'anndata.fields'
+        value: 'AnnDataFields.fieldsAfter(fields, task.ext.decl)'
         type: List
         description: "The input fields + this step's declared writes"
-      shapes:
-        value: 'anndata.shapes'
-        type: Map
-        description: "The input shapes + this step's declared shapes"
-      n_vars:
-        value: 'n_vars'
-        type: Integer
-        optional: true
-        description: "From the input record"
       names:
         value: 'file("${task.ext.prefix}.obs_names.txt")'
         type: Path
@@ -105,16 +92,15 @@ topics:
           value: "'scanpy'"
           type: String
         version:
-          value: "file('version.txt').text.trim()"
+          value: 'eval(''python -c "import scanpy; print(scanpy.__version__)"'')'
           type: String
           description: The version of the tool
 authors:
   - "@selmanozleyen"
 maintainers:
   - "@selmanozleyen"
-anndata:                                 # params: fields of the input record, all explicit (null = none)
-  params: [min_genes, min_counts, out]     # field ids are anndata.acc JSON lists
+anndata:                                 # templates name the input record's params; each must be passed (null = none)
   reads:
-    - field: [layers, null]                # X
+    - field: ${use}                        # the counts, e.g. [layers, null] (X) or [layers, counts]
   writes:
     - field: ${out}                        # per-cell gene or count numbers, e.g. [obs, n_genes]

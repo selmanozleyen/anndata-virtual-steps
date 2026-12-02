@@ -1,4 +1,4 @@
-"""VIRTUAL_CONCAT: AnnData zarr stores with the same var_names -> one AnnData concatenated along obs, as kerchunk refs.
+"""VIRTUALCONCAT: AnnData zarr stores with the same var_names -> one AnnData concatenated along obs, as kerchunk refs.
 
 The idea from zarr-developers/VirtualiZarr#1111 (comment by selmanozleyen): read each shard's index and reference every
 inner chunk (virtual unsharding), re-encode only each source's last, partial inner chunk (inlined here), and describe
@@ -6,6 +6,7 @@ the per-chunk lengths with a Zarr rectilinear chunk grid. No source is rewritten
 - concatenated: X and layers (dense, or CSR: data/indices referenced, indptr re-based and inlined), dense obsm, and the
   obs columns present in every source (categoricals with differing categories are merged and inlined)
 - from the first source: var (all var_names must match)
+- added: obs["input_id"], which input each cell is from (when ids are given)
 - dropped: uns, obsp, varm, varp (per source; not meaningful after concatenation)
 Readers need `zarr.config["array.rectilinear_chunks"] = True` (anndata_fields.open_refs sets it).
 
@@ -18,6 +19,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import zarr
+
+from anndata_fields import keys
 from zarr.core.buffer import default_buffer_prototype
 from zarr.core.sync import sync
 
@@ -157,6 +160,14 @@ def _concat_matrix(srcs, path):
             | concat_array(srcs, f"{path}/indices") | inline_elem(f"{path}/indptr", indptr))  # int64: the total nnz may not fit the sources' dtype
 
 
+def _check_layout(srcs, path):
+    """`path` must be stored the same way in every source (array or group, encoding, dtype)."""
+    layouts = {(m.get("node_type"), m.get("attributes", {}).get("encoding-type"), m.get("data_type"))
+               for m in (_meta(s, path) for s in srcs)}
+    if len(layouts) > 1:
+        raise ValueError(f"{path} is stored differently across the inputs {sorted(layouts, key=str)}; write it the same way in every input")
+
+
 def _concat_column(srcs, path):
     m = _meta(srcs[0], path)
     if m.get("node_type") == "array":
@@ -176,32 +187,47 @@ def _concat_column(srcs, path):
     return refs
 
 
-def virtual_concat(out, sources):
+def virtual_concat(out, sources, ids=None):
+    """Concatenate `sources` along obs as kerchunk refs; with `ids`, obs["input_id"] says which source each cell is from."""
     srcs = [Path(s).resolve() for s in sources]
     lazy = [ad.experimental.read_lazy(s) for s in srcs]
     if any(not a.var_names.equals(lazy[0].var_names) for a in lazy):
-        raise ValueError("var_names differ between sources")
+        raise ValueError("the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated")
     if not pd.Index(np.concatenate([a.obs_names for a in lazy])).is_unique:
-        raise ValueError("obs_names overlap between sources")
-    common = lambda slot: [k for k in getattr(lazy[0], slot).keys() if k is not None and all(k in getattr(a, slot) for a in lazy)]  # noqa: E731
+        raise ValueError("the inputs share cell names (obs_names); make them unique, e.g. prefix them with the input's id")
+
+    def common(slot):
+        return [k for k in keys(getattr(lazy[0], slot)) if all(k in getattr(a, slot) for a in lazy)]
+
+    if len({_meta(s, "obs")["attributes"]["_index"] for s in srcs}) > 1:
+        raise ValueError("the obs index has a different name across the inputs; give it the same name (obs.index.name) in every input")
 
     refs = {"zarr.json": _group(_meta(srcs[0], ".")["attributes"])}  # root without the first source's consolidated metadata
     refs |= copy_refs(srcs[0], "var")
     for slot in ("layers", "obsm", "obsp", "uns", "varm", "varp"):
         refs[f"{slot}/zarr.json"] = _group({"encoding-type": "dict", "encoding-version": "0.1.0"})
     if lazy[0].X is not None and all(a.X is not None for a in lazy):
+        _check_layout(srcs, "X")
         refs |= _concat_matrix(srcs, "X")
     for k in common("layers"):
+        _check_layout(srcs, f"layers/{k}")
         refs |= _concat_matrix(srcs, f"layers/{k}")
     for k in common("obsm"):
+        _check_layout(srcs, f"obsm/{k}")
         if _meta(srcs[0], f"obsm/{k}").get("node_type") != "array":
             raise NotImplementedError(f"obsm/{k} is a {_meta(srcs[0], f'obsm/{k}')['attributes'].get('encoding-type')}: only dense obsm can be concatenated")
         refs |= concat_array(srcs, f"obsm/{k}")
     obs = _meta(srcs[0], "obs")["attributes"]
     cols = [c for c in obs["column-order"] if all(c in a.obs.columns for a in lazy)]  # on-disk order
-    refs["obs/zarr.json"] = _group({**obs, "column-order": cols})
     for c in [obs["_index"], *cols]:
+        _check_layout(srcs, f"obs/{c}")
         refs |= _concat_column(srcs, f"obs/{c}")
+    if ids is not None:
+        if "input_id" in cols:
+            raise ValueError('obs["input_id"] exists in the inputs; concat adds it (which input each cell is from)')
+        refs |= inline_elem("obs/input_id", pd.Categorical(np.repeat(ids, [a.n_obs for a in lazy]), categories=list(dict.fromkeys(ids))))
+        cols.append("input_id")
+    refs["obs/zarr.json"] = _group({**obs, "column-order": cols})
     Path(out).write_text(json.dumps({"version": 1, "refs": refs}, indent=1))
     return out
 

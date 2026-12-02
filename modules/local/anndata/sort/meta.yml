@@ -1,0 +1,68 @@
+---
+name: anndata_sort
+description: Base + output stores -> a permuted copy with the cells ordered by obs columns (stable), so cells of a group are stored together.
+keywords: [anndata, zarr, sort, groupby]
+input:
+  - type: record
+    description: An AnnData view and the obs columns to sort by
+    fields:
+      id:
+        type: String
+        description: "Name of the input file (or `concat`), the default output prefix"
+      meta:
+        type: Record
+        optional: true
+        description: "Pipeline-specific information, passed to the output; never read by the module"
+      base:
+        type: Path
+        description: "AnnData base (zarr, h5ad, or kerchunk refs .json)"
+      outputs:
+        type: Set<Path>
+        description: "Output stores of earlier steps on this base, staged under outputs/"
+      fields:
+        type: List
+        description: "Field ids available in base + outputs"
+      by:
+        type: List
+        description: "obs columns to sort by, as field ids, e.g. [[obs, cell_type]]; categoricals sort in category order"
+      output_prefix:
+        type: String
+        optional: true
+        description: "Output file prefix (overridden by `ext.prefix`)"
+output:
+  - type: record
+    description: A new base, no output stores
+    fields:
+      id:
+        value: 'id'
+        type: String
+      meta:
+        value: 'meta'
+        type: Record
+        optional: true
+      base:
+        value: 'file("${task.ext.prefix}.zarr")'
+        type: Path
+        description: "The sorted copy (annbatch-sharded zarr)"
+      outputs:
+        value: '[].toSet()'
+        type: Set<Path>
+        description: "Empty: old output stores are for the old cell order"
+      fields:
+        value: 'fields'
+        type: List
+        description: "Unchanged"
+topics:
+  versions:
+    - type: record
+      fields:
+        process:
+          value: '"${task.process}"'
+          type: String
+        tool:
+          value: "'anndata'"
+          type: String
+        version:
+          value: 'eval(''python -c "import anndata; print(anndata.__version__)"'')'
+          type: String
+          description: The version of the tool

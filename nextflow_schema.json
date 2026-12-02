@@ -20,9 +20,9 @@
             "title": "Step options",
             "type": "object",
             "properties": {
-                "min_genes": {"type": "integer", "default": 45, "description": "scanpy/filter_cells: minimum genes per cell"},
+                "min_genes": {"type": "integer", "default": 45, "description": "scanpy/filtercells: minimum genes per cell"},
                 "n_comps": {"type": "integer", "default": 30, "description": "scanpy/pca: number of components"},
-                "spatial_radius": {"type": "number", "default": 50.0, "description": "squidpy/spatial_neighbors_radius: neighbour radius"},
+                "spatial_radius": {"type": "number", "default": 50.0, "description": "squidpy/spatialneighborsradius: neighbour radius"},
                 "entry": {"type": "string", "enum": ["MISWIRED"], "description": "Demo: run a named workflow instead of the pipeline (MISWIRED: UMAP first, fails before submission)", "hidden": true},
                 "help": {"type": ["boolean", "string"], "description": "Show this help (or the help of one parameter)", "hidden": true}
             }
