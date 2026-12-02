@@ -1,6 +1,6 @@
 # anndata-virtual-steps
 
-Warning: Vibecoded slop, this exists only to ilustrate the vision
+⚠️Warning: Vibecoded slop, this exists only to ilustrate the vision
 
 Nextflow modules and subworkflows for single-cell and spatial AnnData, in which each step saves only what it computed. Laid out
 like [nf-core/modules](https://github.com/nf-core/modules): there is no pipeline here, only building blocks, plus an
