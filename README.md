@@ -1,5 +1,7 @@
 # anndata-virtual-steps
 
+Warning: Vibecoded slop, this exists only to ilustrate the vision
+
 A Nextflow pipeline for single-cell and spatial AnnData files in which each step saves only what it computed.
 
 Steps never rewrite the input file: PCA, for example, saves just the PCA result. Files are concatenated, and results put back together,
