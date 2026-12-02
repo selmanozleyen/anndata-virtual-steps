@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: anndata_concat
+description: Concatenate AnnData views along obs as one reference file (nothing copied), with obs["input_id"]
+keywords: [anndata, concatenation, virtualizarr, kerchunk]
+components:
+  - anndata/virtualconcat
+input:
+  - views:
+      type: channel
+      description: AnnDataView records with no output stores and the same genes, zarr bases chunked along cells
+  - id:
+      type: string
+      description: The concatenation's id (its output prefix)
+output:
+  - concat:
+      type: channel
+      description: One AnnDataView record whose base is the reference file
+authors:
+  - "@selmanozleyen"

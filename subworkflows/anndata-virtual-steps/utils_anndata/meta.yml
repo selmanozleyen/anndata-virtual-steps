@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: utils_anndata
+description: The AnnDataView record type the AnnData modules pass, and anndataView(id, path) to make one from a zarr AnnData file
+keywords: [anndata, utils]
+components: []
+input: []
+output: []
+authors:
+  - "@selmanozleyen"

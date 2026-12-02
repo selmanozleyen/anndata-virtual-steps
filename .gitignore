@@ -6,3 +6,4 @@ work/
 __pycache__/
 results_bad/
 results_sorted/
+.module.log*

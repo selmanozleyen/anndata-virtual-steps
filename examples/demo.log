@@ -1,0 +1,130 @@
+### 1. tests: declarations vs the real scanpy/squidpy, output stores, SELECT/SORT, compose, concat, the Groovy checks
+32 passed in 47.82s
+
+### 2. the example pipeline (examples/spatial)
+
+$ nextflow run examples/spatial -profile test -ansi-log false
+[PIPELINE] anndata-virtual-steps/examples/spatial | profile=test
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[PROCESS df/b0e5eb] SCANPY_FILTER:SCANPY_FILTERCELLS (b)
+[PROCESS ff/d927d6] SCANPY_FILTER:SCANPY_FILTERCELLS (a)
+[PROCESS 0d/ea99ca] SCANPY_FILTER:ANNDATA_SELECT (b)
+[PROCESS cd/f53539] SCANPY_FILTER:ANNDATA_SELECT (a)
+[PROCESS 13/2dce1e] ANNDATA_CONCAT:ANNDATA_VIRTUALCONCAT (concat)
+[PROCESS 6c/1a333b] SCANPY_PCA (concat)
+[PROCESS fc/bd27ad] SCANPY_NEIGHBORS (concat)
+[PROCESS 0e/245933] SQUIDPY_SPATIALNEIGHBORSRADIUS (concat)
+[PROCESS 60/81939d] ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS f6/98cb2f] SCANPY_UMAP (concat)
+[PROCESS 4a/5a9967] ANNDATA_MATERIALIZE (concat)
+
+Outputs:
+
+  /Users/selman/projects/zarr-overlay-demo/results
+
+  anndata:
+    id: concat
+    meta: null
+    anndata: concat.zarr
+
+[SUCCESS] completed=11 failed=0 cached=0
+
+$ nextflow run examples/spatial -profile test -ansi-log false -resume
+[PIPELINE] anndata-virtual-steps/examples/spatial | profile=test
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+
+Outputs:
+
+  /Users/selman/projects/zarr-overlay-demo/results
+
+  anndata:
+    id: concat
+    meta: null
+    anndata: concat.zarr
+
+[SUCCESS] completed=0 failed=0 cached=11
+
+$ nextflow run examples/spatial/miswired.nf -profile test -ansi-log false
+[PIPELINE] anndata-virtual-steps/examples/spatial | profile=test
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[ERROR] ERROR ~ Error executing process > 'SCANPY_UMAP (a)'
+
+Caused by:
+  scanpy_umap on 'a' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
+    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/anndata-virtual-steps/scanpy/umap/main.nf' at line: 12
+
+
+  """
+  cat > decl.json <<'END_DECL'
+  ${task.ext.decl}
+  END_DECL
+  anndata-fields step scanpy.tl.umap decl.json ${task.ext.prefix}.zarr ${base} ${outputs.join(' ')}
+  """
+
+
+
+[FAILED] completed=0 failed=0 cached=0
+
+$ nextflow run examples/spatial --input examples/spatial/inputs_misaligned.csv --outdir results_bad -ansi-log false
+[PIPELINE] anndata-virtual-steps/examples/spatial | profile=standard
+[WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
+[PROCESS d4/431d43] SCANPY_FILTER:SCANPY_FILTERCELLS (a)
+[PROCESS 14/38eb38] SCANPY_FILTER:SCANPY_FILTERCELLS (c)
+[PROCESS fe/08b1fe] SCANPY_FILTER:ANNDATA_SELECT (c)
+[PROCESS c3/d7201f] SCANPY_FILTER:ANNDATA_SELECT (a)
+[PROCESS 10/4be7b2] ANNDATA_CONCAT:ANNDATA_VIRTUALCONCAT (concat)
+[ERROR] ERROR ~ Error executing process > 'ANNDATA_CONCAT:ANNDATA_VIRTUALCONCAT (concat)'
+
+Caused by:
+  Process `ANNDATA_CONCAT:ANNDATA_VIRTUALCONCAT (concat)` terminated with an error exit status (1)
+
+
+Command executed:
+
+  anndata-fields concat concat.json --input a in1/a_selected.zarr --input c in2/c_selected.zarr
+
+Command exit status:
+  1
+
+Command output:
+  (empty)
+
+Command error:
+  Traceback (most recent call last):
+    File "/Users/selman/projects/zarr-overlay-demo/examples/spatial/../../.venv/bin/anndata-fields", line 10, in <module>
+      sys.exit(main())
+               ~~~~^^
+    File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/cli.py", line 75, in main
+      virtual_concat(a.out, [b for _, b in a.input], ids=[i for i, _ in a.input])
+      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/concat.py", line 195, in virtual_concat
+      raise ValueError("the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated")
+  ValueError: the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated
+
+Work dir:
+  /Users/selman/projects/zarr-overlay-demo/work/10/4be7b2dd3f68dcf8de8b801ce99640
+
+
+[ERROR] ANNDATA_CONCAT:ANNDATA_VIRTUALCONCAT (concat)
+exit: 1
+cmd: anndata-fields concat concat.json --input a in1/a_selected.zarr --input c in2/c_selected.zarr
+stderr: Traceback (most recent call last): |   File "/Users/selman/projects/zarr-overlay-demo/examples/spatial/../../.venv/bin/anndata-fields", line 10, in <module> |     sys.exit(main()) |              ~~~~^^ |   File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/cli.py", line 75, in main |     virtual_concat(a.out, [b for _, b in a.input], ids=[i for i, _ in a.input]) |     ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ |   File "/Users/selman/projects/zarr-overlay-demo/src/anndata_fields/concat.py", line 195, in virtual_concat |     raise ValueError("the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated") | ValueError: the inputs have different genes (var_names, or their order); only inputs with the same genes can be concatenated
+workdir: /Users/selman/projects/zarr-overlay-demo/work/10/4be7b2dd3f68dcf8de8b801ce99640
+
+[FAILED] completed=5 failed=1 cached=0
+
+### 3. what was published
+
+$ find results -maxdepth 1
+results
+results/concat.zarr
+
+results/concat.zarr: a self-contained AnnData (21 fields), readable without work/:
+AnnData object with n_obs × n_vars = 1705 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'n_genes', 'input_id'
+    var: 'gene_type'
+    uns: 'neighbors', 'pca', 'spatial_neighbors', 'umap'
+    obsm: 'pca', 'spatial', 'umap', 'X_umap_old'
+    varm: 'pca'
+    obsp: 'neighbors', 'neighbors_distances', 'spatial_connectivities', 'spatial_distances'
+    layers: 'log1p', None (.X)

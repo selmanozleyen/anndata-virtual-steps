@@ -30,7 +30,7 @@ build-backend = "hatchling.build"
 packages = ["src/anndata_fields"]
 
 [tool.pytest.ini_options]
-testpaths = ["dev"]
+testpaths = ["tests"]
 filterwarnings = [
     "error",
     # upstream, not ours:

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: scanpy_filter
+description: Filter cells by genes or counts per cell, as a new base (SCANPY_FILTERCELLS lists the cells, ANNDATA_SELECT keeps them)
+keywords: [scanpy, filter, cells, anndata]
+components:
+  - scanpy/filtercells
+  - anndata/select
+input:
+  - views:
+      type: channel
+      description: AnnDataView records (utils_anndata)
+  - min_genes:
+      type: integer
+      description: Minimum genes per cell; null = no gene threshold
+  - min_counts:
+      type: integer
+      description: Minimum counts per cell; null = no count threshold
+  - use:
+      type: list
+      description: The counts field, e.g. [layers, null] for X
+output:
+  - selected:
+      type: channel
+      description: AnnDataView records of the filtered copies (new bases, with obs["n_genes"])
+authors:
+  - "@selmanozleyen"

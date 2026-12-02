@@ -17,15 +17,18 @@ How the pipeline is built, for anyone adding a module or changing one.
 
 ## Layout
 
+Like [nf-core/modules](https://github.com/nf-core/modules): modules and subworkflows under an organisation folder (`.nf-core.yml`
+says `repository_type: modules`, `org_path: anndata-virtual-steps`), no pipeline.
+
 ```
-main.nf, nextflow.config, nextflow_schema.json   entry point, parameters, --help and validation (nf-schema)
-workflows/anndata_steps.nf                       the chain, with every step's settings
-subworkflows/local/utils_nfcore_anndatasteps_pipeline/   input CSV -> one AnnDataView record per input file
-modules/local/<tool>/<name>/                     main.nf, meta.yml (with an `anndata:` section), environment.yml
-lib/AnnDataFields.groovy                         the field checks, run when a task is created
+modules/anndata-virtual-steps/<tool>/<name>/     main.nf, meta.yml (with an `anndata:` section), environment.yml
+subworkflows/anndata-virtual-steps/<name>/       main.nf, meta.yml: SCANPY_FILTER, ANNDATA_CONCAT, utils_anndata (AnnDataView)
+lib/AnnDataFields.groovy                         the field checks, run when a task is created (pipelines copy it into their lib/)
 src/anndata_fields/                              Python package; modules run its `anndata-fields` command
-dev/                                             tests, test data, demo
-upstream/                                        notes on the library fixes this pipeline needs
+examples/spatial/                                an example pipeline (main.nf, nextflow.config, input CSVs; lib -> ../../lib)
+examples/make_data.py, examples/demo.sh          synthetic test data; every example run -> examples/demo.log
+tests/                                           pytest, and tests/declarations.nf to run lib/AnnDataFields.groovy from Python
+upstream/                                        notes on the library fixes this needs
 ```
 
 ## Fields
@@ -70,7 +73,7 @@ anndata:
 Modules follow nf-core's draft specification for static types and records
 ([nf-core/website#4527](https://github.com/nf-core/website/pull/4527)): `nextflow.enable.types = true`, one record in, one
 record out, the tool version on the `versions` topic, and `ext.prefix` defaulting to the `output_prefix` field (else
-`<id>_<step>`). Full example: [`modules/local/scanpy/pca/main.nf`](../modules/local/scanpy/pca/main.nf).
+`<id>_<step>`). Full example: [`modules/anndata-virtual-steps/scanpy/pca/main.nf`](../modules/anndata-virtual-steps/scanpy/pca/main.nf).
 
 ```nextflow
 ext [
@@ -113,7 +116,7 @@ adapter in [`src/anndata_fields/tools.py`](../src/anndata_fields/tools.py) (e.g.
 ## Records between steps
 
 Channels carry `AnnDataView` records, a *view* of one AnnData: a base plus its output stores (defined in
-[`utils_nfcore_anndatasteps_pipeline`](../subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf)):
+[`utils_anndata`](../subworkflows/anndata-virtual-steps/utils_anndata/main.nf), with `anndataView(id, path)` to make the first one):
 `id`, `meta`, `base`, `outputs`, `fields`. The workflow adds a step's parameters to the record it passes, and the
 module's output record leaves them out:
 
@@ -133,7 +136,7 @@ neighbors = SCANPY_NEIGHBORS(pca.map { s -> s + record(n_neighbors: 15, use: ['o
 | `ANNDATA_VIRTUALCOMPOSE` | any view: a base + output stores written for it (same cells and genes, no overlapping fields) → one kerchunk reference file, usable as a new base |
 | `ANNDATA_MATERIALIZE` | view → one self-contained zarr AnnData |
 
-Bases (`ANNDATA_SELECT`, `ANNDATA_SORT`, `dev/make_data.py`) are written with annbatch's `write_sharded`: chunks and shards along cells only, which
+Bases (`ANNDATA_SELECT`, `ANNDATA_SORT`, `examples/make_data.py`) are written with annbatch's `write_sharded`: chunks and shards along cells only, which
 virtual concatenation needs. The published result is written with plain anndata: annbatch stores sparse indices in their smallest
 dtype, which released anndata reads back in a form scipy rejects (fixed on our anndata branch).
 
@@ -142,15 +145,15 @@ Concatenation checks, when it starts, that the inputs have the same genes, disti
 
 ## Adding a module
 
-1. Copy a module, e.g. `modules/local/scanpy/umap/`. Rename the process, `name` in `meta.yml`, and the `ext.prefix` default
+1. Copy a module, e.g. `modules/anndata-virtual-steps/scanpy/umap/`. Rename the process, `name` in `meta.yml`, and the `ext.prefix` default
    (`${id}_<step>`; two steps with the same prefix on one base collide).
 2. Change the tool in the `anndata-fields step` call (a dotted path such as `scanpy.tl.leiden`, or an adapter in
    `src/anndata_fields/tools.py`), write the `anndata:` section, and add the parameters to the input record, to the `anndataStep`
    call and to `meta.yml`'s `input`.
-3. Add the tool to `TOOLS` and a case to `CASES` in `dev/test_declarations.py`. The test runs the tool on only the declared reads
+3. Add the tool to `TOOLS` and a case to `CASES` in `tests/test_declarations.py`. The test runs the tool on only the declared reads
    and fails if the tool needs more, writes something undeclared, or the shapes differ.
-4. Include and call it in `workflows/anndata_steps.nf` with its parameters: `MY_STEP(ch.map { s -> s + record(...) })`. Add
-   user-facing parameters to `nextflow.config` and `nextflow_schema.json`, and its fields to [output.md](output.md).
+4. To use it in the example, include and call it in `examples/spatial/main.nf` with its parameters:
+   `MY_STEP(ch.map { v -> v + record(...) })`.
 5. Run `uv run pytest` and `nextflow lint`.
 
 ## Intermediate files
@@ -174,8 +177,8 @@ step's parameters. Reference files point into other files in `work/`, so they ar
 
 ```bash
 uv run pytest                     # declarations vs the real tools, output stores, SELECT, compose, concat, the Groovy checks
-nextflow lint main.nf workflows subworkflows modules
-dev/demo.sh                       # tests, then the runs shown in the README (plus --help and -resume) -> dev/demo.log
+nextflow lint modules subworkflows examples/spatial/main.nf examples/spatial/miswired.nf
+examples/demo.sh                  # tests, then the example's runs shown in the README (plus -resume) -> examples/demo.log
 ```
 
 pytest calls `nextflow` (on `PATH`, or set `NF=/path/to/nextflow`) to run `lib/AnnDataFields.groovy`.

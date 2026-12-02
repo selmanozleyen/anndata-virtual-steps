@@ -2,7 +2,7 @@
 
 Each case runs the tool on an AnnData holding ONLY its declared reads (they suffice), checks it wrote exactly the
 declared writes with the declared shapes, that each read is needed, and that obs/var never change (only SELECT does).
-Declarations are resolved by lib/AnnDataFields.groovy (via dev/declarations.nf), like in the pipeline.
+Declarations are resolved by lib/AnnDataFields.groovy (via tests/declarations.nf), as in a pipeline.
 usage: uv run pytest
 """
 import json
@@ -52,7 +52,7 @@ def groovy(cases, tmp):
     """Run lib/AnnDataFields.groovy on cases ([kind, ...]) in one nextflow run; a result or {"error": message} each."""
     (tmp / "cases.json").write_text(json.dumps(cases))
     nf = os.environ.get("NF") or shutil.which("nextflow")
-    subprocess.run([nf, "-q", "run", ROOT / "dev/declarations.nf", "-lib", ROOT / "lib", "--cases", tmp / "cases.json", "--out", tmp / "out.json"],
+    subprocess.run([nf, "-q", "run", ROOT / "tests/declarations.nf", "-lib", ROOT / "lib", "--cases", tmp / "cases.json", "--out", tmp / "out.json"],
                    cwd=ROOT, check=True, capture_output=True)
     return json.loads((tmp / "out.json").read_text())
 

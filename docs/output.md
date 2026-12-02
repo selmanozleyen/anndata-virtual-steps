@@ -1,8 +1,9 @@
-# Output
+# Output of the example
 
 ## `<outdir>/concat.zarr`
 
-One AnnData holding the filtered, concatenated input files and everything the pipeline computed. It is an ordinary zarr (v3) AnnData,
+What [`examples/spatial`](../examples/spatial/main.nf) publishes: one AnnData holding the filtered, concatenated input files and
+everything the example computed. It is an ordinary zarr (v3) AnnData,
 written by anndata:
 
 ```python
