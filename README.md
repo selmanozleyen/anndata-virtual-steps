@@ -2,7 +2,7 @@
 
 Warning: Vibecoded slop, this exists only to ilustrate the vision
 
-Nextflow modules for single-cell and spatial AnnData in which each step saves only what it computed, and a pipeline built from them.
+A toolbox of Nextflow modules and workflows for single-cell and spatial AnnData, in which each step saves only what it computed.
 
 Steps never rewrite their input: PCA, for example, saves just the PCA result, next to the data it read. Files are concatenated, and
 results put together, with small JSON files that point into the existing data ([VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr)
@@ -39,12 +39,30 @@ The names in parentheses are parameters: every step reads from and writes to the
 `ANNDATA_SELECT`, `ANNDATA_SORT` and `ANNDATA_MATERIALIZE` copy data; every other module writes only references or the fields it
 computes. `ANNDATA_SELECT` and `ANNDATA_SORT` write their copies chunked along cells, ready for `ANNDATA_VIRTUALCONCAT`.
 
+## Workflows
+
+Run one with `--entry` on an input CSV of AnnData files (see [Input](#input)); each writes to `--outdir`:
+
+| `--entry` | does | gives |
+|---|---|---|
+| `FILTER` | keeps the cells with at least `--min_genes` genes in each file | `<id>_selected.zarr` per file, with `obs["n_genes"]` |
+| `SELECT` | keeps the cells listed in each file's `names` file, in that order | `<id>_selected.zarr` per file |
+| `SORT` | orders each file's cells by the `obs` columns in `--sort_by` (e.g. `cell_type,batch`) | `<id>_sorted.zarr` per file |
+| `CONCAT` | joins all files into one AnnData without copying | `concat.json`, a reference file into the input files |
+| none | the example pipeline below | `concat.zarr` |
+
+```bash
+nextflow run . --entry SORT --input inputs.csv --sort_by cell_type,batch --outdir sorted
+```
+
+The workflows are in [`workflows/toolbox.nf`](workflows/toolbox.nf); each is a few lines around the modules above.
+
 ## The example pipeline
 
 [`workflows/anndata_steps.nf`](workflows/anndata_steps.nf) chains the modules like this:
 
-1. For each input file: `SCANPY_FILTERCELLS` lists the cells with enough genes, and `ANNDATA_SELECT` keeps those.
-2. `ANNDATA_VIRTUALCONCAT` joins the filtered files.
+1. `FILTER` (each input file): `SCANPY_FILTERCELLS` lists the cells with enough genes, and `ANNDATA_SELECT` keeps those.
+2. `CONCAT`: `ANNDATA_VIRTUALCONCAT` joins the filtered files.
 3. `SCANPY_PCA`, `SCANPY_NEIGHBORS`, and `SQUIDPY_SPATIALNEIGHBORSRADIUS` (built per input file) run on the joined data.
 4. `ANNDATA_VIRTUALCOMPOSE` combines the joined data with those three results, and `SCANPY_UMAP` runs on top.
 5. `ANNDATA_MATERIALIZE` writes one AnnData to `--outdir`.
@@ -64,15 +82,16 @@ nextflow run . -profile test                               # = --input assets/in
 
 ## Input
 
-The example pipeline takes a CSV file with one row per AnnData file:
+Every workflow takes a CSV file with one row per AnnData file:
 
 ```csv
-id,anndata
-a,/data/a.zarr
-b,/data/b.zarr
+id,anndata,names
+a,data/a.zarr,data/a_cells.txt
+b,data/b.zarr,data/b_cells.txt
 ```
 
-`id` is a short name for the file. Each file is a zarr (v3) AnnData with the same genes in the same order, with counts (in `X` by
+`id` is a short, unique name for the file. `names` is optional: a text file with one cell name per line, used by `--entry SELECT`.
+Relative paths are resolved from where you run `nextflow`. Each file is a zarr (v3) AnnData with the same genes in the same order, with counts (in `X` by
 default), `layers["log1p"]` and `obsm["spatial"]`. [docs/usage.md](docs/usage.md) has the full list, how to convert `.h5ad` files,
 and all parameters (`nextflow run . --help`).
 

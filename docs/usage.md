@@ -31,8 +31,9 @@ b,/data/b.zarr
 
 | column | |
 |---|---|
-| `id` | A short name for the file, without spaces. It appears in task names and in intermediate file names. |
+| `id` | A short, unique name for the file, without spaces. It becomes the file's value in `obs["input_id"]` and the prefix of its output files. |
 | `anndata` | Path to a zarr (v3) AnnData. |
+| `names` | Optional: a text file with one cell name per line, for `--entry SELECT`. |
 
 ### Input requirements
 
@@ -86,6 +87,37 @@ Add `-resume` to rerun only what changed. `nextflow run . --help` lists the para
 | `--spatial_radius` | 50.0 | `SQUIDPY_SPATIALNEIGHBORSRADIUS`: neighbour radius, in the units of `obsm["spatial"]` |
 
 The defaults fit the synthetic test data. Set `--min_genes` and `--spatial_radius` for your data.
+
+## Toolbox workflows
+
+`--entry` runs one operation instead of the example pipeline, on the same input CSV:
+
+```bash
+nextflow run . --entry FILTER --input inputs.csv --min_genes 200 --outdir filtered       # <id>_selected.zarr per file
+nextflow run . --entry SELECT --input inputs.csv --outdir selected                       # needs a `names` column
+nextflow run . --entry SORT   --input inputs.csv --sort_by cell_type,batch --outdir sorted # <id>_sorted.zarr per file
+nextflow run . --entry CONCAT --input inputs.csv --outdir joined                         # concat.json
+```
+
+- `FILTER` keeps the cells with at least `--min_genes` genes, and adds `obs["n_genes"]`.
+- `SELECT` keeps exactly the cells in each file's `names` file (one per line), in that order. Repeated names are an error.
+- `SORT` orders the cells by the `obs` columns in `--sort_by` (stable; categorical columns in category order), so each group is
+  stored together. A column that doesn't exist stops the run before anything is submitted.
+- `CONCAT` joins the files (sorted by `id`) into one AnnData as a reference file into them: nothing is copied, and `concat.json`
+  stays valid while the input files exist. Open it with `anndata_fields.open_refs` (`ad.read_zarr(open_refs("concat.json"))`), or
+  run the example pipeline for a self-contained copy. It needs the [concatenation requirements](#input-requirements) above.
+
+The copies from `FILTER`, `SELECT` and `SORT` are written with annbatch's sharded layout (chunks along cells), ready for `CONCAT`.
+Released anndata versions read their sparse matrices with mismatched index dtypes, which our anndata branch fixes (see
+[development.md](development.md#upstream-fixes)).
+
+The same operations without Nextflow, on one file, with the `anndata-fields` command:
+
+```bash
+uv run anndata-fields sort sorted.zarr my_data.zarr --by cell_type --by batch
+uv run anndata-fields select kept.zarr cells.txt my_data.zarr
+uv run anndata-fields concat joined.json --input a a.zarr --input b b.zarr
+```
 
 ## Changing a step
 

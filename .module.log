@@ -1,0 +1,90 @@
+Dec-02 01:50:50.162 [main] DEBUG nextflow.cli.Launcher - $> nextflow module run ./modules/local/anndata/sort/main.nf --id a --base data/a.zarr --outputs '/private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/*' --fields '[["obs","cell_type"]]' --by '[["obs","cell_type"]]' --outdir /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/modrun -w /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/modwork -lib lib
+Dec-02 01:50:50.300 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/Users/selman/.nextflow/plugins; core-plugins: nf-agent-pi@0.6.0,nf-agent@0.2.0,nf-amazon@3.12.1,nf-azure@1.24.2,nf-cloudcache@0.6.2,nf-codecommit@0.6.1,nf-console@1.3.1,nf-google@1.29.1,nf-k8s@1.6.1,nf-seqera@0.26.0,nf-tower@1.32.1,nf-wave@1.22.3
+Dec-02 01:50:50.316 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+Dec-02 01:50:50.317 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+Dec-02 01:50:50.318 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.14.1 in 'deployment' mode
+Dec-02 01:50:50.327 [main] DEBUG nextflow.util.RetryConfig - Missing nextflow session - using default retry config
+Dec-02 01:50:50.406 [main] DEBUG nextflow.plugin.PluginUpdater - Using plugin repository: HttpPluginRepository [registry]; url=https://registry.nextflow.io/api
+Dec-02 01:50:50.410 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+Dec-02 01:50:50.422 [main] DEBUG nextflow.config.ConfigCmdAdapter - Found config local: /Users/selman/projects/zarr-overlay-demo/nextflow.config
+Dec-02 01:50:50.424 [main] DEBUG nextflow.config.ConfigCmdAdapter - Parsing config file: /Users/selman/projects/zarr-overlay-demo/nextflow.config
+Dec-02 01:50:50.425 [main] DEBUG nextflow.config.ConfigParserFactory - Using config parser v2
+Dec-02 01:50:50.430 [main] DEBUG nextflow.config.ConfigBuilder - Applying config profile: `standard`
+Dec-02 01:50:50.674 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins declared=[nf-schema@3.1.0]
+Dec-02 01:50:50.674 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+Dec-02 01:50:50.674 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[nf-schema@3.1.0]
+Dec-02 01:50:50.675 [main] DEBUG nextflow.plugin.PluginUpdater - Installing plugin nf-schema version: 3.1.0
+Dec-02 01:50:50.686 [main] INFO  org.pf4j.AbstractPluginManager - Plugin 'nf-schema@3.1.0' resolved
+Dec-02 01:50:50.686 [main] INFO  org.pf4j.AbstractPluginManager - Start plugin 'nf-schema@3.1.0'
+Dec-02 01:50:50.690 [main] DEBUG nextflow.plugin.BasePlugin - Plugin started nf-schema@3.1.0
+Dec-02 01:50:50.701 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /Users/selman/.nextflow/secrets/store.json
+Dec-02 01:50:50.703 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [nextflow.secret.LocalSecretsProvider@7dffda8b] - activable => nextflow.secret.LocalSecretsProvider@7dffda8b
+Dec-02 01:50:50.783 [main] DEBUG nextflow.Session - Session UUID: 71e60a2c-f466-48c4-b437-e82dc06b574b
+Dec-02 01:50:50.783 [main] DEBUG nextflow.Session - Run name: lethal_cray
+Dec-02 01:50:50.783 [main] DEBUG nextflow.Session - Executor pool size: 8
+Dec-02 01:50:50.789 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+Dec-02 01:50:50.793 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=24; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+Dec-02 01:50:50.815 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 26.10.2 build 14160
+  Created: 15-10-2026 18:24 UTC (20:24 CEST)
+  System: Mac OS X 26.6.2
+  Runtime: Groovy 4.0.33 on OpenJDK 64-Bit Server VM 21.0.12.1
+  Encoding: UTF-8 (UTF-8)
+  Process: 24047@MBDHQ7R3QLFG [192.168.1.100]
+  CPUs: 8 - Mem: 24 GB (187.6 MB) - Swap: 3.2 GB (1.2 GB)
+Dec-02 01:50:50.829 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+Dec-02 01:50:50.834 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 9; maxThreads: 1000
+Dec-02 01:50:50.875 [main] DEBUG nextflow.Session - Work-dir: /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/modwork [Mac OS X]
+Dec-02 01:50:50.875 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /Users/selman/projects/zarr-overlay-demo/modules/local/anndata/sort/bin
+Dec-02 01:50:50.883 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[K8sExecutor]
+Dec-02 01:50:50.892 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+Dec-02 01:50:50.893 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+Dec-02 01:50:50.897 [main] DEBUG nextflow.Session - Observer factory (v2): ValidationObserverFactory
+Dec-02 01:50:50.913 [main] DEBUG nextflow.Session - Session start
+Dec-02 01:50:50.916 [main] DEBUG nextflow.script.ScriptLoaderFactory - Using script parser v2
+Dec-02 01:50:51.127 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+Dec-02 01:50:51.191 [main] DEBUG nextflow.script.ProcessEntryHandler - Getting input arguments for process: ANNDATA_SORT
+Dec-02 01:50:51.191 [main] DEBUG nextflow.script.ProcessEntryHandler - Session params: [id:a, base:data/a.zarr, outputs:/private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/*, fields:[["obs","cell_type"]], by:[["obs","cell_type"]], outdir:/private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/modrun, input:null, publish_dir_mode:copy, min_genes:45, n_comps:30, spatial_radius:50.0, help:false, entry:null, sort_by:null]
+Dec-02 01:50:51.195 [main] ERROR nextflow.script.ProcessEntryHandler - Failed to get input arguments for process ANNDATA_SORT: Parameter `--outputs` with type Set cannot be assigned to /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/* [String]
+Dec-02 01:50:51.196 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Main: /Users/selman/projects/zarr-overlay-demo/modules/local/anndata/sort/main.nf
+Dec-02 01:50:51.196 [main] DEBUG nextflow.Session - Session aborted -- Cause: Parameter `--outputs` with type Set cannot be assigned to /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/* [String]
+Dec-02 01:50:51.206 [main] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=0; failedCount=0; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=0; succeedDuration=0ms; failedDuration=0ms; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=0; peakCpus=0; peakMemory=0; ]
+Dec-02 01:50:51.214 [main] ERROR nextflow.cli.Launcher - Parameter `--outputs` with type Set cannot be assigned to /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/* [String]
+java.lang.IllegalArgumentException: Parameter `--outputs` with type Set cannot be assigned to /private/tmp/claude-501/-Users-selman-projects-zarr-overlay-demo/8b0ab0e7-98e2-40c2-be25-22e7d4ead974/scratchpad/empty/* [String]
+	at nextflow.script.ProcessEntryHandler.getValueForInputV2(ProcessEntryHandler.groovy:445)
+	at nextflow.script.ProcessEntryHandler.getProcessArgumentsV2(ProcessEntryHandler.groovy:391)
+	at nextflow.script.ProcessEntryHandler.bindProcessArguments(ProcessEntryHandler.groovy:215)
+	at nextflow.script.ProcessEntryHandler.getProcessArguments(ProcessEntryHandler.groovy:176)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.codehaus.groovy.reflection.CachedMethod.invoke(CachedMethod.java:343)
+	at groovy.lang.MetaMethod.doMethodInvoke(MetaMethod.java:328)
+	at groovy.lang.MetaClassImpl.doInvokeMethod(MetaClassImpl.java:1341)
+	at groovy.lang.MetaClassImpl.invokeMethod(MetaClassImpl.java:1096)
+	at groovy.lang.MetaClassImpl.invokeMethod(MetaClassImpl.java:1009)
+	at org.codehaus.groovy.runtime.InvokerHelper.invokePogoMethod(InvokerHelper.java:645)
+	at org.codehaus.groovy.runtime.InvokerHelper.invokeMethod(InvokerHelper.java:628)
+	at org.codehaus.groovy.runtime.InvokerHelper.invokeMethodSafe(InvokerHelper.java:82)
+	at nextflow.script.ProcessEntryHandler$_createEntryWorkflow_closure1$_closure8.doCall(ProcessEntryHandler.groovy:85)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.codehaus.groovy.reflection.CachedMethod.invoke(CachedMethod.java:343)
+	at groovy.lang.MetaMethod.doMethodInvoke(MetaMethod.java:328)
+	at org.codehaus.groovy.runtime.metaclass.ClosureMetaClass.invokeMethod(ClosureMetaClass.java:280)
+	at groovy.lang.MetaClassImpl.invokeMethod(MetaClassImpl.java:1009)
+	at groovy.lang.Closure.call(Closure.java:433)
+	at groovy.lang.Closure.call(Closure.java:412)
+	at nextflow.script.WorkflowDef.run0(WorkflowDef.groovy:210)
+	at nextflow.script.WorkflowDef.run(WorkflowDef.groovy:193)
+	at nextflow.script.BaseScript.run0(BaseScript.groovy:346)
+	at nextflow.script.BaseScript.run(BaseScript.groovy:357)
+	at nextflow.script.parser.v2.ScriptLoaderV2.runScript(ScriptLoaderV2.groovy:99)
+	at nextflow.script.parser.v2.ScriptLoaderV2.runScript(ScriptLoaderV2.groovy)
+	at nextflow.script.ScriptRunner.run(ScriptRunner.groovy:239)
+	at nextflow.script.ScriptRunner.execute(ScriptRunner.groovy:129)
+	at nextflow.cli.CmdRun.run(CmdRun.groovy:449)
+	at nextflow.cli.module.CmdModuleRun.run(CmdModuleRun.groovy:73)
+	at nextflow.cli.CmdModule.run(CmdModule.groovy:112)
+	at nextflow.cli.Launcher.run(Launcher.groovy:535)
+	at nextflow.cli.Launcher.main(Launcher.groovy:641)

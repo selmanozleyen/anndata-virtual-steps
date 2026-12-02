@@ -20,6 +20,7 @@ process ANNDATA_MATERIALIZE {
     )
 
     stage:
+    stageAs base, 'base/*'          // the result may take the input's name
     stageAs outputs, 'outputs/*'
 
     output:

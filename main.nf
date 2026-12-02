@@ -5,33 +5,37 @@ nextflow.enable.types = true
     with VirtualiZarr references instead of copies.
 */
 include { PIPELINE_INITIALISATION; AnnDataView } from './subworkflows/local/utils_nfcore_anndatasteps_pipeline'
-include { ANNDATA_STEPS           } from './workflows/anndata_steps'
-include { SCANPY_UMAP             } from './modules/local/scanpy/umap/main'
+include { ANNDATA_STEPS                         } from './workflows/anndata_steps'
+include { FILTER; SELECT; SORT; CONCAT; MISWIRED } from './workflows/toolbox'
 
+// --entry picks a toolbox workflow (the strict parser has no -entry); without it, the example pipeline runs.
 workflow {
     main:
     inputs = PIPELINE_INITIALISATION(params.input)
-    if (params.entry == 'MISWIRED') {  // the strict parser has no -entry: a param picks the named workflow
+    if (params.entry == 'MISWIRED') {
         MISWIRED(inputs)
     }
-    result = params.entry == 'MISWIRED' ? channel.empty() : ANNDATA_STEPS(inputs).flatMap { r -> [r] }   // a channel, like channel.empty()
+    copies = params.entry == 'FILTER' ? FILTER(inputs)
+        : params.entry == 'SELECT' ? SELECT(inputs)
+        : params.entry == 'SORT' ? SORT(inputs)
+        : channel.empty()
+    concat = params.entry == 'CONCAT' ? CONCAT(inputs).flatMap { r -> [r] } : channel.empty()   // a channel, like channel.empty()
+    result = params.entry ? channel.empty() : ANNDATA_STEPS(inputs).flatMap { r -> [r] }
 
     publish:
     anndata = result
+    copies = copies
+    concat = concat
 }
 
 output {
-    anndata {  // the materialized AnnData: <outdir>/<id>.zarr
+    anndata {  // the example pipeline: <outdir>/concat.zarr
         path '.'
     }
-}
-
-// Demo of a miswired chain: UMAP with no PCA/neighbors before it. Fails at task creation, before anything is submitted.
-// usage: nextflow run . --entry MISWIRED --input assets/inputs.csv --outdir results
-workflow MISWIRED {
-    take:
-    inputs: Channel<AnnDataView>
-
-    main:
-    SCANPY_UMAP(inputs.map { s -> s + record(use: ['obsp', 'neighbors'], rep: ['obsm', 'pca'], out: ['obsm', 'umap']) })
+    copies {   // FILTER, SELECT, SORT: <outdir>/<id>_selected.zarr or <id>_sorted.zarr per input file
+        path '.'
+    }
+    concat {   // CONCAT: <outdir>/concat.json, a reference file into the input files
+        path '.'
+    }
 }

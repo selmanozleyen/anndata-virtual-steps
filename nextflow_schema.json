@@ -23,7 +23,8 @@
                 "min_genes": {"type": "integer", "default": 45, "description": "scanpy/filtercells: minimum genes per cell"},
                 "n_comps": {"type": "integer", "default": 30, "description": "scanpy/pca: number of components"},
                 "spatial_radius": {"type": "number", "default": 50.0, "description": "squidpy/spatialneighborsradius: neighbour radius"},
-                "entry": {"type": "string", "enum": ["MISWIRED"], "description": "Demo: run a named workflow instead of the pipeline (MISWIRED: UMAP first, fails before submission)", "hidden": true},
+                "entry": {"type": "string", "enum": ["FILTER", "SELECT", "SORT", "CONCAT", "MISWIRED"], "description": "Run one toolbox workflow instead of the example pipeline: FILTER, SELECT, SORT, CONCAT (see the README), or MISWIRED (a demo that fails before submission)"},
+                "sort_by": {"type": "string", "description": "--entry SORT: obs columns to sort cells by, comma-separated (e.g. cell_type,batch)"},
                 "help": {"type": ["boolean", "string"], "description": "Show this help (or the help of one parameter)", "hidden": true}
             }
         }

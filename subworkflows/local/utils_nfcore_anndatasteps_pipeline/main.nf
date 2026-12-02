@@ -10,11 +10,12 @@ record AnnDataView {
     base: Path
     outputs: Set<Path>
     fields: List
+    names: Path?  // cell names, one per line: the input CSV's optional `names` column (--entry SELECT)
 }
 
 workflow PIPELINE_INITIALISATION {
     take:
-    input: String  // CSV: id,anndata
+    input: String  // CSV: id,anndata[,names]
 
     main:
     if (params.help) {
@@ -24,7 +25,7 @@ workflow PIPELINE_INITIALISATION {
     validateParameters()
     // one record per input file: the base, no outputs yet, and its fields from metadata (no job)
     inputs = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json")).map { row ->
-        record(id: row[0].id, meta: null, base: row[1], outputs: [].toSet(), fields: AnnDataFields.anndataMeta(row[1]))
+        record(id: row[0].id, meta: null, base: row[1], outputs: [].toSet(), fields: AnnDataFields.anndataMeta(row[1]), names: row[2] ?: null)
     }
 
     emit:

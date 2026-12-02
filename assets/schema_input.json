@@ -5,10 +5,34 @@
     "items": {
         "type": "object",
         "properties": {
-            "id": {"type": "string", "pattern": "^\\S+$", "errorMessage": "a short name for the file, without spaces", "meta": ["id"]},
-            "anndata": {"type": "string", "format": "directory-path", "exists": true, "pattern": "^\\S+\\.zarr$", "errorMessage": "AnnData zarr store"}
+            "id": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "a short name for the file, without spaces",
+                "meta": [
+                    "id"
+                ]
+            },
+            "anndata": {
+                "type": "string",
+                "format": "directory-path",
+                "exists": true,
+                "pattern": "^\\S+\\.zarr$",
+                "errorMessage": "AnnData zarr store"
+            },
+            "names": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "errorMessage": "a text file with one cell name per line (for --entry SELECT)"
+            }
         },
-        "required": ["id", "anndata"]
+        "required": [
+            "id",
+            "anndata"
+        ]
     },
-    "uniqueEntries": ["id"]
+    "uniqueEntries": [
+        "id"
+    ]
 }

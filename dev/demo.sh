@@ -18,7 +18,8 @@ run $NF run . --input assets/inputs.csv -ansi-log false                      # n
 run $NF run . --input assets/inputs.csv --outdir results -ansi-log false     # the good chain
 run $NF run . --input assets/inputs.csv --outdir results -ansi-log false -resume   # nothing reruns
 run $NF run . --entry MISWIRED --input assets/inputs.csv --outdir results -ansi-log false   # UMAP first: fails before submission
-run $NF run . --input dev/inputs_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails before submission
+run $NF run . --entry SORT --input assets/inputs.csv --sort_by cell_type,batch --outdir results_sorted -ansi-log false   # each file sorted by obs columns
+run $NF run . --input dev/inputs_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails when it starts
 
 echo; echo "### 3. what was published"
 run find results -maxdepth 2 -not -path "*/pipeline_info*"
