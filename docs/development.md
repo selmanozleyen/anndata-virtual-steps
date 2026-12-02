@@ -161,8 +161,7 @@ Everything before the last step stays in `work/`:
 |---|---|---|
 | `<id>_filter_cells.zarr`, `<id>_filter_cells.obs_names.txt` | `SCANPY_FILTERCELLS` | an output store with `obs["n_genes"]`, and the names of the cells to keep |
 | `<id>_selected.zarr` | `ANNDATA_SELECT` | the input file with only the kept cells: a new base |
-| `concat.json` | `ANNDATA_SORT` | view + `obs` columns → a permuted copy sorted by them (stable; categoricals in category order), as a new base |
-| `ANNDATA_VIRTUALCONCAT` | the filtered files concatenated, as references into the `_selected.zarr` files (plus `obs["input_id"]`, inline) |
+| `concat.json` | `ANNDATA_VIRTUALCONCAT` | the filtered files concatenated, as references into the `_selected.zarr` files (plus `obs["input_id"]`, inline) |
 | `concat_pca.zarr`, `concat_neighbors.zarr`, `concat_spatial_neighbors.zarr` | the steps | output stores |
 | `concat_composed.json` | `ANNDATA_VIRTUALCOMPOSE` | the base and all output stores as one AnnData, as references |
 | `concat_umap.zarr` | `SCANPY_UMAP` | an output store, written on top of the composed references |

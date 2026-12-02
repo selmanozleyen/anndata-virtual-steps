@@ -19,7 +19,7 @@ workflow ANNDATA_STEPS {
     // Each step's params go into the record it gets (the module's input record); its output record drops them.
     // Field ids are anndata.acc JSON lists, named with scanpy's v2 preset. The spatial graph is built per input file
     // (obs["input_id"], added by the concatenation).
-    filtered = SCANPY_FILTERCELLS(inputs.map { s -> s + record(min_genes: params.min_genes, min_counts: null, use: ['layers', null], out: ['obs', 'n_genes']) })
+    filtered = SCANPY_FILTERCELLS(inputs.map { s -> s + record(min_genes: params.min_genes, min_counts: null, use: AnnDataFields.X, out: ['obs', 'n_genes']) })
     selected = ANNDATA_SELECT(filtered.map { s -> s + record(axis: 'obs', make_unique: false) })
     concat   = ANNDATA_VIRTUALCONCAT(selected.collect().map { ss ->
         def sorted = ss.toSorted { a, b -> a.id <=> b.id }
