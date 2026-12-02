@@ -1,7 +1,7 @@
-"""AnnData field ids, steps that write only their declared fields, and the views that combine them. See README.md.
+"""AnnData field ids, steps that write only their declared fields, and the views that combine them. See docs/development.md.
 
 A field id is anndata.acc's JSON form (A.to_json): ["obsm", "pca"], ["obs", "batch"], ["layers", None] for X, plus
-["uns", <top-level key>]; tuples here, lists in JSON. Declarations come resolved from the nf-anndata plugin
+["uns", <top-level key>]; tuples here, lists in JSON. Declarations come resolved from lib/AnnDataFields.groovy
 (`anndataStep` / `declaration`): {name, params, field_params, reads: [field], writes: [{field, shape?}]}.
 """
 import hashlib

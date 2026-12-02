@@ -1,96 +1,93 @@
 # anndata-virtual-steps
 
-A Nextflow pipeline for single-cell and spatial data that **never copies your AnnData between steps**.
+A Nextflow pipeline for single-cell and spatial AnnData files in which each step saves only what it computed.
 
-Each step reads only the fields it needs and writes only the fields it creates. Samples are concatenated and results combined
-with [VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr) references instead of copies. Wiring mistakes, like running UMAP
-before neighbors, are caught **before any job is submitted**. At the end you get one ordinary AnnData.
+Steps never rewrite the input file: PCA, for example, saves just the PCA result. Files are concatenated, and results put back together,
+with small JSON files that point into the existing data ([VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr)
+references) instead of copies. Before a step is submitted, the pipeline checks that the data it needs exists, so a wrongly ordered
+pipeline (UMAP before neighbors, say) stops with a clear message. At the end you get one ordinary AnnData file.
 
-## What it does
+## Steps
 
-```
-samples (zarr AnnData)
-  │  check what each sample holds            (metadata only, no job)
-  ├─ SCANPY_FILTER_CELLS                     per sample: count genes per cell, list the cells to keep
-  ├─ ANNDATA_SELECT                          per sample: keep those cells (a new base)
-  ├─ ANNDATA_VIRTUALCONCAT                   all samples, concatenated by reference
-  ├─ SCANPY_PCA → SCANPY_NEIGHBORS → SQUIDPY_SPATIAL_NEIGHBORS_RADIUS
-  ├─ ANNDATA_VIRTUALCOMPOSE                  base + all results as one AnnData, by reference
-  ├─ SCANPY_UMAP
-  └─ ANNDATA_MATERIALIZE                     one self-contained AnnData → --outdir
-```
+The steps run in this order; each one uses the output of the one before.
 
-Three ideas make this work:
+1. Read which fields each input file has, from its metadata (no job).
+2. `SCANPY_FILTER_CELLS`, per input file: count the genes of each cell and list the cells to keep.
+3. `ANNDATA_SELECT`, per input file: write a filtered copy with only those cells.
+4. `ANNDATA_VIRTUALCONCAT`: all filtered files as one AnnData, by reference.
+5. `SCANPY_PCA`
+6. `SCANPY_NEIGHBORS`
+7. `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS`
+8. `ANNDATA_VIRTUALCOMPOSE`: the concatenation and the results of steps 5–7 as one AnnData, by reference.
+9. `SCANPY_UMAP`
+10. `ANNDATA_MATERIALIZE`: write everything as one self-contained AnnData to `--outdir`.
 
-- **Declared fields.** Every module states which AnnData fields it reads and writes, for example PCA reads `[layers, log1p]` and
-  writes `[obsm, pca]`, `[varm, pca]`, `[uns, pca]`. The pipeline tracks which fields exist after each step, so a step whose
-  inputs don't exist yet fails when its task is created, before anything runs.
-- **Output stores.** A step writes a small zarr AnnData with only the obs/var names and the fields it wrote. The input
-  (the *base*) is never rewritten; later steps read base + output stores together.
-- **References instead of copies.** Concatenation and composition write [kerchunk](https://fsspec.github.io/kerchunk/) reference files that point into the
-  existing stores. Only the last step makes a full copy.
-
-Filtering is two steps: an ordinary step lists the cells to keep, then `ANNDATA_SELECT` writes the new base. Selecting is the
-only thing that changes the cells or genes.
+Data is copied twice: by step 3 (the filtered files) and by step 10 (the result). Every other step writes only the fields it computes.
 
 ## Quick start
 
-You need Nextflow ≥ 26.10, [uv](https://docs.astral.sh/uv/), and the two patched libraries checked out next to this repository
-(see [Installation](docs/usage.md#installation)).
+You need Nextflow ≥ 26.10, [uv](https://docs.astral.sh/uv/), and two patched libraries checked out next to this repository (see
+[Installation](docs/usage.md#installation)). Run everything from the repository's root.
 
 ```bash
-uv sync                                    # Python environment, including this pipeline's helper (src/anndata_fields)
-uv run python dev/make_data.py 1300 500 data/sampleA.zarr A   # two small synthetic samples
-uv run python dev/make_data.py 900 500 data/sampleB.zarr B
-nextflow run . -profile test               # = --input assets/samplesheet.csv --outdir results
+git clone https://github.com/selmanozleyen/anndata-virtual-steps && cd anndata-virtual-steps
+uv sync                                                    # the Python environment
+uv run python dev/make_data.py 1300 500 data/a.zarr a      # two small synthetic input files
+uv run python dev/make_data.py 900 500 data/b.zarr b
+nextflow run . -profile test                               # = --input assets/inputs.csv --outdir results
 ```
 
-With your own data:
+## Input
 
-```bash
-nextflow run . --input samplesheet.csv --outdir results
-```
+A CSV file with one row per AnnData file:
 
 ```csv
-sample,anndata
-sampleA,/data/sampleA.zarr
-sampleB,/data/sampleB.zarr
+id,anndata
+a,/data/a.zarr
+b,/data/b.zarr
 ```
 
-Inputs are zarr (v3) AnnData stores with the same genes (`var_names`) in the same order. See [docs/usage.md](docs/usage.md) for all
-parameters, and `nextflow run . --help`.
+`id` is a short name for the file. Each file is a zarr (v3) AnnData with the same genes in the same order, and needs counts in `X`,
+`layers["log1p"]`, `obsm["spatial"]` and `obs["library"]`. [docs/usage.md](docs/usage.md) has the full list, how to convert `.h5ad`
+files, and all parameters (`nextflow run . --help`).
+
+```bash
+nextflow run . --input inputs.csv --outdir results
+```
 
 ## Output
 
-`results/<id>.zarr`: one AnnData with everything the pipeline computed (PCA, neighbor graphs, spatial graph, UMAP) next to the
-original data. It opens with `anndata.read_zarr` and doesn't depend on `work/`. Details: [docs/output.md](docs/output.md).
+`results/concat.zarr`: one AnnData with the filtered, concatenated input files and everything the pipeline computed (PCA, neighbor
+graph, spatial graph, UMAP). It opens with `anndata.read_zarr`. Details: [docs/output.md](docs/output.md).
 
-## Examples of early errors
+## Errors are caught before a step is submitted
 
 ```
-$ nextflow run . --entry MISWIRED -profile test        # UMAP with no PCA/neighbors before it
-scanpy_umap on 'sampleA' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
+$ nextflow run . --entry MISWIRED -profile test        # UMAP with no PCA or neighbors before it
+scanpy_umap on 'a' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
 
-$ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad
-concat: samples differ in n_vars [sampleA: 500, sampleC: 400]; only aligned var can be concatenated
+$ nextflow run . --input dev/inputs_misaligned.csv --outdir results_bad    # 500 genes vs 400
+concat: inputs differ in n_vars [a: 500, c: 400]; only aligned var can be concatenated
 ```
 
-Both stop before submitting the failing step.
+The failing step is never submitted; steps before it may already have run. (`[obsp, neighbors]` is how the pipeline names
+`adata.obsp["neighbors"]`.)
 
 ## Documentation
 
-- [Usage](docs/usage.md): installation, samplesheet, parameters, running
-- [Output](docs/output.md): what is published and what stays in `work/`
-- [Development](docs/development.md): how modules declare fields, the module and channel conventions, tests, repository layout
+- [Usage](docs/usage.md): installation, input files, parameters, running
+- [Output](docs/output.md): what is published
+- [Development](docs/development.md): how it works, how modules declare the fields they read and write, adding a module, tests
 
 ## Roadmap
 
-- [ ] Move the field checks in [`lib/AnnDataFields.groovy`](lib/AnnDataFields.groovy) into the
-      [nf-anndata](https://github.com/nictru/nf-anndata) plugin
-      ([selmanozleyen/nf-anndata#1](https://github.com/selmanozleyen/nf-anndata/pull/1)) and depend on its release instead.
-- [ ] Publish the Python helper (`src/anndata_fields`) so each module's `environment.yml` can install it; then add conda/container profiles.
-- [ ] Upstream the library fixes this pipeline relies on: VirtualiZarr (branch `anndata`), anndata's lazy reader with
-      rectilinear chunks, `uns` support in `anndata.acc` (see [docs/development.md](docs/development.md#upstream-fixes)).
+- [ ] Move the field checks in [`lib/AnnDataFields.groovy`](lib/AnnDataFields.groovy) into the nf-anndata plugin
+      ([nictru/nf-anndata](https://github.com/nictru/nf-anndata); proposed in
+      [selmanozleyen/nf-anndata#1](https://github.com/selmanozleyen/nf-anndata/pull/1)) and depend on its release instead.
+- [ ] Publish the Python helper (`src/anndata_fields`) so each module's `environment.yml` can install it; then add conda and container
+      profiles.
+- [ ] Upstream the library fixes this pipeline relies on (VirtualiZarr, anndata; see
+      [docs/development.md](docs/development.md#upstream-fixes)), so installation needs no local checkouts.
 - [ ] Move the modules to nf-core/modules once nf-core's static-types module spec is final.
 
 ## Credits
@@ -98,5 +95,5 @@ Both stop before submitting the failing step.
 Written by Selman Özleyen. Built with [scanpy](https://scanpy.readthedocs.io), [squidpy](https://squidpy.readthedocs.io),
 [anndata](https://anndata.readthedocs.io), [annbatch](https://github.com/scverse/annbatch),
 [VirtualiZarr](https://github.com/zarr-developers/VirtualiZarr), [Nextflow](https://www.nextflow.io) and
-[nf-schema](https://github.com/nextflow-io/nf-schema). The module layout follows [nf-core](https://nf-co.re)'s draft
-specification for static types and records ([nf-core/website#4527](https://github.com/nf-core/website/pull/4527)).
+[nf-schema](https://github.com/nextflow-io/nf-schema). Modules follow [nf-core](https://nf-co.re)'s draft specification for static
+types and records ([nf-core/website#4527](https://github.com/nf-core/website/pull/4527)).

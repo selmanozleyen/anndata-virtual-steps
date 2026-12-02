@@ -5,20 +5,20 @@ cd "$(dirname "$0")/.."
 NF=${NF:-nextflow}
 run() { echo; echo "\$ ${*/#$NF/nextflow}"; "$@" 2>&1 | grep -v "is available\|^$\|^ -- Check '.nextflow.log'\|^Source block\|^  [a-z_]* = \|^Tip:\|no process matching config selector"; }
 
-[ -d data/sampleA.zarr ] || uv run python dev/make_data.py 1300 500 data/sampleA.zarr A
-[ -d data/sampleB.zarr ] || uv run python dev/make_data.py 900 500 data/sampleB.zarr B
-[ -d data/sampleC.zarr ] || uv run python dev/make_data.py 900 400 data/sampleC.zarr C   # 400 genes: not aligned with A
+[ -d data/a.zarr ] || uv run python dev/make_data.py 1300 500 data/a.zarr a
+[ -d data/b.zarr ] || uv run python dev/make_data.py 900 500 data/b.zarr b
+[ -d data/c.zarr ] || uv run python dev/make_data.py 900 400 data/c.zarr c   # 400 genes: not aligned with a
 
 echo "### 1. declarations vs the real scanpy/squidpy"
 uv run pytest -q -p no:cacheprovider -W ignore 2>&1 | tail -1
 
-echo; echo "### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)"
+echo; echo "### 2. the pipeline CLI (nf-schema: --help, validation; lib/AnnDataFields.groovy: field and shape checks before submission)"
 run $NF run . --help
-run $NF run . --input assets/samplesheet.csv -ansi-log false                      # no --outdir: validation error
-run $NF run . --input assets/samplesheet.csv --outdir results -ansi-log false     # the good chain
-run $NF run . --input assets/samplesheet.csv --outdir results -ansi-log false -resume   # nothing reruns
-run $NF run . --entry MISWIRED --input assets/samplesheet.csv --outdir results -ansi-log false   # UMAP first: fails before submission
-run $NF run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails before submission
+run $NF run . --input assets/inputs.csv -ansi-log false                      # no --outdir: validation error
+run $NF run . --input assets/inputs.csv --outdir results -ansi-log false     # the good chain
+run $NF run . --input assets/inputs.csv --outdir results -ansi-log false -resume   # nothing reruns
+run $NF run . --entry MISWIRED --input assets/inputs.csv --outdir results -ansi-log false   # UMAP first: fails before submission
+run $NF run . --input dev/inputs_misaligned.csv --outdir results_bad -ansi-log false  # n_vars 500 vs 400: concat fails before submission
 
 echo; echo "### 3. what was published"
 run find results -maxdepth 2 -not -path "*/pipeline_info*"

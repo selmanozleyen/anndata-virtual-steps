@@ -16,7 +16,7 @@ record AnnDataView {
 
 workflow PIPELINE_INITIALISATION {
     take:
-    input: String  // samplesheet: sample,anndata
+    input: String  // CSV: id,anndata
 
     main:
     if (params.help) {
@@ -24,12 +24,12 @@ workflow PIPELINE_INITIALISATION {
         exit(0, '')
     }
     validateParameters()
-    // one record per sample: the base, no outputs yet, and its fields / shapes / n_vars from metadata (no job)
-    samples = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json")).map { row ->
+    // one record per input file: the base, no outputs yet, and its fields / shapes / n_vars from metadata (no job)
+    inputs = channel.fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json")).map { row ->
         def m = AnnDataFields.anndataMeta(row[1])  // lib/AnnDataFields.groovy
         record(id: row[0].id, meta: null, base: row[1], outputs: [].toSet(), fields: m.fields, shapes: m.shapes, n_vars: m.n_vars)
     }
 
     emit:
-    samples
+    inputs
 }

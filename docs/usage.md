@@ -4,58 +4,83 @@
 
 You need:
 
-- Nextflow ≥ 26.10 (Java 17 or later). Its modules use typed processes and records.
-- [uv](https://docs.astral.sh/uv/) for the Python environment.
+- Nextflow ≥ 26.10 (Java 17 or later). The modules use typed processes and records.
+- [uv](https://docs.astral.sh/uv/) for the Python environment (it installs Python ≥ 3.13 if needed).
 - Two patched libraries, checked out next to this repository until the fixes are released (see
   [development.md](development.md#upstream-fixes)):
   - `../VirtualiZarr`: VirtualiZarr on branch `anndata`
   - `../anndata-rectilinear`: anndata on branch `rectilinear-lazy-read`
 
 ```bash
+git clone https://github.com/selmanozleyen/anndata-virtual-steps && cd anndata-virtual-steps
 uv sync    # scanpy, squidpy, anndata, VirtualiZarr, annbatch and this pipeline's helper package (src/anndata_fields)
 ```
 
-The pipeline runs its modules in that environment (`.venv`). Each module also ships an `environment.yml`, which will be usable
-with `-profile conda` once the patched libraries are released.
+Run the pipeline from the repository's root: it uses the environment in `.venv`. Each module also has an `environment.yml`, which
+will work with a conda profile once the patched libraries are released.
 
-## Samplesheet
+## Input files
 
-A CSV file with one row per sample:
+A CSV file with one row per AnnData file:
 
 ```csv
-sample,anndata
-sampleA,/data/sampleA.zarr
-sampleB,/data/sampleB.zarr
+id,anndata
+a,/data/a.zarr
+b,/data/b.zarr
 ```
 
 | column | |
 |---|---|
-| `sample` | Sample name. Used in task names and output file names. |
-| `anndata` | Path to a zarr (v3) AnnData store. |
+| `id` | A short name for the file, without spaces. It appears in task names and in intermediate file names. |
+| `anndata` | Path to a zarr (v3) AnnData. |
 
-All samples must have the same genes (`var_names`) in the same order, and different cell names (`obs_names`). The pipeline checks the
-number of genes and the shapes of the matrices it concatenates before concatenating anything; different gene names with the same
-count are caught when the concatenation runs.
+### Input requirements
+
+Each file needs:
+
+| field | used by |
+|---|---|
+| `X`: counts, dense or CSR sparse | `SCANPY_FILTER_CELLS`, concatenation |
+| `layers["log1p"]`: log-normalised counts | `SCANPY_PCA` |
+| `obsm["spatial"]`: cell coordinates | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` |
+| `obs["library"]`: which spatial library a cell is from | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS` (the graph is built per library) |
+
+And, so the files can be concatenated:
+
+- the same genes (`var_names`) in the same order;
+- different cell names (`obs_names`). 10x barcodes often repeat across files: prefix them, e.g. `adata.obs_names = "a_" + adata.obs_names`;
+- every `obsm` entry present in all files is a dense array;
+- ordered categorical `obs` columns have the same categories in every file.
+
+If a field a step reads is missing, the run stops when that step is about to start, with the missing field named. Steps before it
+may already have run.
+
+To convert an `.h5ad` file (or an older zarr):
+
+```python
+import anndata as ad
+ad.settings.zarr_write_format = 3
+ad.read_h5ad("a.h5ad").write_zarr("a.zarr")
+```
 
 ## Running
 
 ```bash
-nextflow run . --input samplesheet.csv --outdir results
+nextflow run . --input inputs.csv --outdir results
 ```
 
 Add `-resume` to rerun only what changed. `nextflow run . --help` lists the parameters:
 
 | parameter | default | |
 |---|---|---|
-| `--input` | | Samplesheet (required) |
+| `--input` | | The input CSV (required) |
 | `--outdir` | | Where results are published (required) |
-| `--publish_dir_mode` | `copy` | How results are published: `copy`, `symlink`, `link`, … |
+| `--publish_dir_mode` | `copy` | How results are published: `copy`, `symlink`, `link`, … (with `symlink`, the result points into `work/`) |
 | `--min_genes` | 45 | `SCANPY_FILTER_CELLS`: minimum genes per cell |
 | `--n_comps` | 30 | `SCANPY_PCA`: number of principal components |
 | `--spatial_radius` | 50.0 | `SQUIDPY_SPATIAL_NEIGHBORS_RADIUS`: neighbour radius, in the units of `obsm["spatial"]` |
 
-Each sample needs `layers["log1p"]` (PCA runs on it) and `obsm["spatial"]` plus `obs["sample"]` (the spatial graph is built per
-sample). If one is missing, the step that reads it fails before anything is submitted and names the missing field.
+The defaults fit the synthetic test data. Set `--min_genes` and `--spatial_radius` for your data.
 
 ## Changing a step
 
@@ -65,25 +90,34 @@ Every step's settings are written out in [`workflows/anndata_steps.nf`](../workf
 pca = SCANPY_PCA(concat.map { s -> s + record(n_comps: params.n_comps, use: ['layers', 'log1p'], mask: null, out: ['obsm', 'pca']) })
 ```
 
-`use` and `out` are AnnData fields, written as `[slot, key]` lists: `[obsm, pca]` is `adata.obsm["pca"]`, `[layers, null]` is
-`adata.X`. `null` means "none" (here: no gene mask). Output names follow scanpy's v2 names (`[obsm, pca]`, `[obsp, neighbors]`,
-`[obsm, umap]`).
+`use` and `out` name AnnData fields as `[slot, key]`: `[obsm, pca]` is `adata.obsm["pca"]`, `[layers, null]` is `adata.X`. `null`
+means "none" (here: no gene mask). Result names follow scanpy's newer names, which differ from scanpy 1.x defaults: `obsm["pca"]`
+(not `X_pca`), `obsp["neighbors"]` and `obsp["neighbors_distances"]` (not `connectivities` and `distances`), `obsm["umap"]`.
 
-Output file names inside `work/` can be changed per step with `ext.prefix` in a config file, as in any nf-core pipeline:
+To rename the published file, set `ext.prefix` in a config file and pass it with `-c`:
 
 ```groovy
 process {
-    withName: 'SCANPY_PCA' { ext.prefix = { "${id}_pca_v2" } }
+    withName: 'ANNDATA_MATERIALIZE' { ext.prefix = 'my_atlas' }    // -> <outdir>/my_atlas.zarr
 }
 ```
 
-## Test data and the demo
+## Running on a cluster
 
-```bash
-uv run python dev/make_data.py 1300 500 data/sampleA.zarr A    # N_OBS N_VARS OUT [SAMPLE]
-uv run python dev/make_data.py 900 500 data/sampleB.zarr B
-nextflow run . -profile test
-dev/demo.sh                                                     # tests + every run in this README -> dev/demo.log
+Pass your executor and resources in a config file, as with any Nextflow pipeline:
+
+```groovy
+process {
+    executor = 'slurm'
+    memory   = '32 GB'
+}
 ```
 
-`dev/make_data.py` writes a synthetic AnnData with sparse counts, `layers["log1p"]`, cell types, batches and spatial coordinates.
+The environment in `.venv` must be on a filesystem the cluster nodes can read. Each step loads the fields it reads into memory;
+`ANNDATA_SELECT` and `ANNDATA_MATERIALIZE` load a whole file, so give those the most memory (`withName: 'ANNDATA_MATERIALIZE' { memory = '64 GB' }`).
+
+## Test data
+
+`dev/make_data.py N_OBS N_VARS OUT.zarr ID` writes a synthetic AnnData with sparse counts, `layers["log1p"]`, cell types, batches,
+spatial coordinates and `obs["library"] = ID`. The cell names are prefixed with `ID`, so files made with different IDs can be
+concatenated.

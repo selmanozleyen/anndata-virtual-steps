@@ -10,21 +10,21 @@ include { SCANPY_UMAP             } from './modules/local/scanpy/umap/main'
 
 workflow {
     main:
-    samples = PIPELINE_INITIALISATION(params.input)
+    inputs = PIPELINE_INITIALISATION(params.input)
     if (params.entry == 'MISWIRED') {  // the strict parser has no -entry: a param picks the named workflow
-        MISWIRED(samples)
+        MISWIRED(inputs)
     }
     else {
-        ANNDATA_STEPS(samples)
+        ANNDATA_STEPS(inputs)
     }
 }
 
 // Demo of a miswired chain: UMAP with no PCA/neighbors before it. Fails at task creation, before anything is submitted.
-// usage: nextflow run . --entry MISWIRED --input assets/samplesheet.csv --outdir results
+// usage: nextflow run . --entry MISWIRED --input assets/inputs.csv --outdir results
 workflow MISWIRED {
     take:
-    samples: Channel<AnnDataView>
+    inputs: Channel<AnnDataView>
 
     main:
-    SCANPY_UMAP(samples.map { s -> s + record(use: ['obsp', 'neighbors'], rep: ['obsm', 'pca'], out: ['obsm', 'umap']) })
+    SCANPY_UMAP(inputs.map { s -> s + record(use: ['obsp', 'neighbors'], rep: ['obsm', 'pca'], out: ['obsm', 'umap']) })
 }

@@ -1,19 +1,43 @@
+/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
+  warnings.warn(
+data/a.zarr AnnData object with n_obs × n_vars = 1300 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'library'
+    var: 'gene_type'
+    uns: 'source'
+    obsm: 'X_umap_old', 'spatial'
+    layers: None (.X), 'log1p'
+/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
+  warnings.warn(
+data/b.zarr AnnData object with n_obs × n_vars = 900 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'library'
+    var: 'gene_type'
+    uns: 'source'
+    obsm: 'X_umap_old', 'spatial'
+    layers: None (.X), 'log1p'
+/Users/selman/projects/zarr-overlay-demo/.venv/lib/python3.13/site-packages/zarr/api/asynchronous.py:260: ZarrUserWarning: Consolidated metadata is currently not part in the Zarr format 3 specification. It may not be supported by other zarr implementations and may change in the future.
+  warnings.warn(
+data/c.zarr AnnData object with n_obs × n_vars = 900 × 400
+    obs: 'cell_type', 'batch', 'n_counts', 'library'
+    var: 'gene_type'
+    uns: 'source'
+    obsm: 'X_umap_old', 'spatial'
+    layers: None (.X), 'log1p'
 ### 1. declarations vs the real scanpy/squidpy
-29 passed in 30.21s
+29 passed in 28.02s
 
-### 2. the pipeline CLI (nf-schema: --help, validation; nf-anndata: field and shape checks before submission)
+### 2. the pipeline CLI (nf-schema: --help, validation; lib/AnnDataFields.groovy: field and shape checks before submission)
 
 $ nextflow run . --help
 
 Typical pipeline command:
 
-  nextflow run . --input assets/samplesheet.csv --outdir results
+  nextflow run . --input inputs.csv --outdir results
 
 help message of that parameter will be printed. 
 or `--helpFull`. 
 
 Input/output options
-  --input            [string] Samplesheet with columns sample,anndata (AnnData zarr stores with the same var_names) 
+  --input            [string] CSV with columns id,anndata: one row per AnnData zarr file (all with the same var_names) 
   --outdir           [string] Where results are published 
   --publish_dir_mode [string] How results are published  (accepted: symlink, rellink, link, copy, copyNoFollow, move) [default: 
 copy] 
@@ -28,7 +52,7 @@ Step options
 
 [SUCCESS] completed=0 failed=0 cached=0
 
-$ nextflow run . --input assets/samplesheet.csv -ansi-log false
+$ nextflow run . --input assets/inputs.csv -ansi-log false
 [ERROR] ERROR ~ Validation of pipeline parameters failed!
 
 
@@ -39,37 +63,37 @@ The following invalid input values have been detected:
 
  -- Check script 'subworkflows/local/utils_nfcore_anndatasteps_pipeline/main.nf' at line: 26 or see '.nextflow.log' file for more details
 
-$ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false
+$ nextflow run . --input assets/inputs.csv --outdir results -ansi-log false
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS b7/9681d0] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS 36/a72a56] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleB)
-[PROCESS 53/dca058] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS d2/2e9c81] ANNDATA_STEPS:ANNDATA_SELECT (sampleB)
-[PROCESS fa/3f46cb] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
-[PROCESS 3c/fd8a7e] ANNDATA_STEPS:SCANPY_PCA (concat)
-[PROCESS 19/c56a69] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
-[PROCESS 1a/d55ba3] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
-[PROCESS f0/2c4bfe] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
-[PROCESS 9a/8c06b0] ANNDATA_STEPS:SCANPY_UMAP (concat)
-[PROCESS 99/c96cfe] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
+[PROCESS 59/11a31f] ANNDATA_STEPS:SCANPY_FILTER_CELLS (a)
+[PROCESS 7c/f10fc4] ANNDATA_STEPS:SCANPY_FILTER_CELLS (b)
+[PROCESS f4/2c6873] ANNDATA_STEPS:ANNDATA_SELECT (a)
+[PROCESS ae/4bafcd] ANNDATA_STEPS:ANNDATA_SELECT (b)
+[PROCESS 4a/933327] ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)
+[PROCESS 12/ba8e69] ANNDATA_STEPS:SCANPY_PCA (concat)
+[PROCESS d8/6401b0] ANNDATA_STEPS:SCANPY_NEIGHBORS (concat)
+[PROCESS f7/36afe4] ANNDATA_STEPS:SQUIDPY_SPATIAL_NEIGHBORS_RADIUS (concat)
+[PROCESS a6/453f08] ANNDATA_STEPS:ANNDATA_VIRTUALCOMPOSE (concat)
+[PROCESS c4/f180d5] ANNDATA_STEPS:SCANPY_UMAP (concat)
+[PROCESS 09/90f4c4] ANNDATA_STEPS:ANNDATA_MATERIALIZE (concat)
 
 [SUCCESS] completed=11 failed=0 cached=0
 
-$ nextflow run . --input assets/samplesheet.csv --outdir results -ansi-log false -resume
+$ nextflow run . --input assets/inputs.csv --outdir results -ansi-log false -resume
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
 
 [SUCCESS] completed=0 failed=0 cached=11
 
-$ nextflow run . --entry MISWIRED --input assets/samplesheet.csv --outdir results -ansi-log false
+$ nextflow run . --entry MISWIRED --input assets/inputs.csv --outdir results -ansi-log false
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[ERROR] ERROR ~ Error executing process > 'MISWIRED:SCANPY_UMAP (sampleA)'
+[ERROR] ERROR ~ Error executing process > 'MISWIRED:SCANPY_UMAP (a)'
 
 Caused by:
-  scanpy_umap on 'sampleA' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
-    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, n_counts], [obs, sample], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 47
+  scanpy_umap on 'a' reads [[obsp, neighbors], [obsm, pca]], which no upstream step provides.
+    available: [[layers, log1p], [layers, null], [obs, batch], [obs, cell_type], [obs, library], [obs, n_counts], [obsm, X_umap_old], [obsm, spatial], [uns, source], [var, gene_type]] -- Check script 'modules/local/scanpy/umap/main.nf' at line: 47
 
 
   template('umap.py')
@@ -78,17 +102,17 @@ Caused by:
 
 [FAILED] completed=0 failed=0 cached=0
 
-$ nextflow run . --input dev/samplesheet_misaligned.csv --outdir results_bad -ansi-log false
+$ nextflow run . --input dev/inputs_misaligned.csv --outdir results_bad -ansi-log false
 [PIPELINE] anndata-virtual-steps 0.1.0dev | profile=standard
 [WORKDIR] /Users/selman/projects/zarr-overlay-demo/work
-[PROCESS bf/76ec40] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleC)
-[PROCESS 02/66074e] ANNDATA_STEPS:SCANPY_FILTER_CELLS (sampleA)
-[PROCESS ef/017dbb] ANNDATA_STEPS:ANNDATA_SELECT (sampleA)
-[PROCESS a2/ac72dc] ANNDATA_STEPS:ANNDATA_SELECT (sampleC)
+[PROCESS 7b/c39067] ANNDATA_STEPS:SCANPY_FILTER_CELLS (c)
+[PROCESS 42/a5739f] ANNDATA_STEPS:SCANPY_FILTER_CELLS (a)
+[PROCESS f8/09c37a] ANNDATA_STEPS:ANNDATA_SELECT (a)
+[PROCESS fe/05b78c] ANNDATA_STEPS:ANNDATA_SELECT (c)
 [ERROR] ERROR ~ Error executing process > 'ANNDATA_STEPS:ANNDATA_VIRTUALCONCAT (concat)'
 
 Caused by:
-  concat: samples differ in n_vars [sampleA: 500, sampleC: 400]; only aligned var can be concatenated -- Check script 'modules/local/anndata/virtualconcat/main.nf' at line: 37
+  concat: inputs differ in n_vars [a: 500, c: 400]; only aligned var can be concatenated -- Check script 'modules/local/anndata/virtualconcat/main.nf' at line: 37
 
 
   template('virtualconcat.py')
@@ -113,11 +137,10 @@ results/concat.zarr/varm
 results/concat.zarr/uns
 results/concat.zarr/raw
 results/concat.zarr/X
-results/version.txt
 
 results/concat.zarr: a self-contained AnnData (21 fields), readable without work/:
-AnnData object with n_obs × n_vars = 1766 × 500
-    obs: 'cell_type', 'batch', 'n_counts', 'sample', 'n_genes'
+AnnData object with n_obs × n_vars = 1705 × 500
+    obs: 'cell_type', 'batch', 'n_counts', 'library', 'n_genes'
     var: 'gene_type'
     uns: 'neighbors', 'pca', 'spatial_neighbors', 'umap'
     obsm: 'pca', 'spatial', 'umap', 'X_umap_old'

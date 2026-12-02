@@ -11,7 +11,7 @@
             "required": ["input", "outdir"],
             "properties": {
                 "input": {"type": "string", "format": "file-path", "exists": true, "schema": "assets/schema_input.json",
-                          "pattern": "^\\S+\\.csv$", "description": "Samplesheet with columns sample,anndata (AnnData zarr stores with the same var_names)", "fa_icon": "fas fa-file-csv"},
+                          "pattern": "^\\S+\\.csv$", "description": "CSV with columns id,anndata: one row per AnnData zarr file (all with the same var_names)", "fa_icon": "fas fa-file-csv"},
                 "outdir": {"type": "string", "format": "directory-path", "description": "Where results are published", "fa_icon": "fas fa-folder-open"},
                 "publish_dir_mode": {"type": "string", "default": "copy", "enum": ["symlink", "rellink", "link", "copy", "copyNoFollow", "move"], "description": "How results are published"}
             }

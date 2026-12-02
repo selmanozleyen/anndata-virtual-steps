@@ -21,7 +21,7 @@ input:
     fields:
       id:
         type: String
-        description: "Sample (or concat) identifier, the default output prefix"
+        description: "Name of the input file (or `concat`), the default output prefix"
       meta:
         type: Record
         optional: true

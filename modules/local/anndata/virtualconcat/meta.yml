@@ -4,21 +4,21 @@ description: AnnData bases with the same var_names -> one AnnData concatenated a
 keywords: [anndata, virtualizarr, kerchunk, zarr, concatenation]
 input:
   - type: record
-    description: Samples to concatenate along obs
+    description: AnnData files to concatenate along obs
     fields:
       id:
         type: String
-        description: "Sample (or concat) identifier, the default output prefix"
+        description: "Name of the input file (or `concat`), the default output prefix"
       meta:
         type: Record
         optional: true
         description: "Pipeline-specific information, passed to the output; never read by the module"
       bases:
         type: List<Path>
-        description: "One base per sample, in order (staged as in1/, in2/, ...)"
-      samples:
+        description: "One base per input file, in order (staged as in1/, in2/, ...)"
+      inputs:
         type: List<Record>
-        description: "Per sample: id, fields, shapes, n_vars (not staged)"
+        description: "Per input file: id, fields, shapes, n_vars (not staged)"
 output:
   - type: record
     description: The concatenation as kerchunk refs, the base for later steps
@@ -43,7 +43,7 @@ output:
       fields:
         value: 'concat.fields'
         type: List
-        description: "X/layers/obs/obsm common to all samples + var of the first"
+        description: "X/layers/obs/obsm common to all inputs + var of the first"
       shapes:
         value: 'concat.shapes'
         type: Map
